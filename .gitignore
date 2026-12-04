@@ -52,6 +52,7 @@ _esp32server/test_client/reply_messages.txt
 # 备份、归档、本机残留
 _归档/
 _github/
+_sync-*/
 %SystemDrive%/
 简历资料/
 *.bak
@@ -63,6 +64,18 @@ _github/
 *.corrupt-*
 *_probe_*
 _node_v.out
+
+# 二维码（QQ 登录码，落到谁手里谁就能登，绝不能进库）
+qr-*.png
+
+# 部署机配置（config.server.json 里是全部真实 QQ 号）
+config.server.json
+_make_server_config.py
+
+# 生成物 / 本机备份 / 测试输出
+_esp32server/_画图/
+*.static-backup
+_esp32server/test_client/asr_messages.txt
 
 # 编辑器
 .DS_Store
