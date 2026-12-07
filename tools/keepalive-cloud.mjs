@@ -128,10 +128,15 @@ function triggerNapcatTask(tag) {
   })
 }
 
-async function waitOnebot(maxMs) {
+// 等 OneBot 恢复，但**不阻塞桥的检查**。
+// 2026-12-07 实测：旧版用 waitOnebot(360000) 一口气等 6 分钟，
+// 期间桥掉了也不会被发现，桥恢复被拖到 6 分钟后。
+// 现在改成每隔几秒同时看一眼桥，桥没了立刻拉。
+async function waitOnebot(maxMs, onTick) {
   const deadline = Date.now() + maxMs
   while (Date.now() < deadline) {
     if (await onebotOk()) return true
+    if (onTick) { try { await onTick() } catch {} }
     await sleep(3000)
   }
   return false
@@ -155,6 +160,20 @@ function copyQrForHumans() {
     } catch {}
   }
 }
+let bridgeFails = 0   // 桥连续探测失败次数（模块级，ensureBridge 和 main 共用）
+
+// 桥的健康检查与拉起。抽成函数，好让 waitOnebot 的等待期间也能调用。
+async function ensureBridge() {
+  if (await portOpen(BRIDGE_PORT)) {
+    if (bridgeFails > 0) log('桥恢复')
+    bridgeFails = 0
+    return
+  }
+  bridgeFails++
+  log('桥没在监听 ' + BRIDGE_PORT + '（连续 ' + bridgeFails + ' 次）')
+  if (bridgeFails >= 2) { spawnBridge('拉起桥'); bridgeFails = 0 }
+}
+
 function acquireLock() {
   try {
     const fd = fs.openSync(PID_FILE, 'wx')
@@ -179,20 +198,11 @@ function acquireLock() {
 async function main() {
   if (!acquireLock()) return
   log('守护启动 pid=' + process.pid)
-  let bridgeFails = 0
   let obFails = 0
   let lastRelaunch = 0
   while (true) {
     try {
-      const bridgeUp = await portOpen(BRIDGE_PORT)
-      if (!bridgeUp) {
-        bridgeFails++
-        log('桥没在监听 ' + BRIDGE_PORT + '（连续 ' + bridgeFails + ' 次）')
-        if (bridgeFails >= 2) { spawnBridge('拉起桥'); bridgeFails = 0 }
-      } else {
-        if (bridgeFails > 0) log('桥恢复')
-        bridgeFails = 0
-      }
+      await ensureBridge()
 
       if (await onebotOk()) {
         if (obFails > 0) log('OneBot 恢复')
@@ -213,7 +223,7 @@ async function main() {
           log('OneBot 不通且 QQ 进程确实没了（' + obFails + '）-> 触发计划任务拉 NapCat')
           triggerNapcatTask('拉起 NapCat')
           lastRelaunch = Date.now()
-          const ok = await waitOnebot(360000)
+          const ok = await waitOnebot(360000, ensureBridge)
           log(ok ? '拉起后 OneBot 通了' : '拉起后 6 分钟 OneBot 仍未通')
           obFails = 0
         } else if (!bootAlive) {
@@ -225,7 +235,7 @@ async function main() {
             log('OneBot 不通，QQ 在但 NapCat 启动器没了 -> 重新触发拉起（上次注入没成功）')
             triggerNapcatTask('重新拉起 NapCat')
             lastRelaunch = Date.now()
-            const ok = await waitOnebot(360000)
+            const ok = await waitOnebot(360000, ensureBridge)
             log(ok ? '重拉后 OneBot 通了' : '重拉后 6 分钟 OneBot 仍未通')
             obFails = 0
           }
