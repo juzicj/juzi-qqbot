@@ -43,6 +43,29 @@ node C:\qqbot\tools\patrol.mjs
 Start-ScheduledTask -TaskName 'Qqbot-StartNapCat-Once'
 ```
 
+## 2026-12-07 体检结论
+
+| 项 | 状态 |
+|---|---|
+| 桥 bridge.mjs | ✅ ok，15500 监听 |
+| dsh（梦/日志/总结/预测） | ✅ 已装 0.2.1-rc.2 + headless profile，`/memoir` 实测 98s 返回 200，写出第37天回忆录 |
+| 守护 Qqbot-KeeperCloud | ✅ Running，实测桥掉了 102 秒内自动拉回 |
+| 计划任务 | ✅ DaFeiYu-Bridge=Ready、Qqbot-KeeperCloud=Running；DaFeiYu-KeepAlive 故意 Disabled |
+| 记忆数据 | ⚠️ 产物停在 12-03/12-04（dsh 缺失那两天空跑），已清 dream/nightWork 的失效标记，明晚 00:10、03:10 会补跑 |
+| OneBot :3000 | ❌ **待扫码** —— QQ 未登录，NapCat 已就绪，二维码每 2 秒刷新，守护写到 `C:\qqbot\qr.png` |
+| 磁盘 | ✅ 1.78GB（清理了已安装完的 JDK/MySQL 压缩包，腾出 1.56GB） |
+| 内存 | ⚠️ 4GB 总量，可用仅 240MB，8 个项目挤在一起 |
+
+## 仪式排期（服务器时间）
+
+```
+23:50  夜间仪式  写日记 + 收记忆 + 调好感
+00:10  做梦
+03:10  深夜工作  补日志 + 压缩摘要 + 预测
+04:00  深度体检
+20:00  固定唱歌（每天 1 首）
+```
+
 ## 详细诊断记录
 
-见 `../云服务器部署现状-2026-12-07.md`。
+见 `云服务器部署现状-2026-12-07.md`（同目录）。
