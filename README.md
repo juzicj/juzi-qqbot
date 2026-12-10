@@ -2,7 +2,22 @@
 
 本地运行的 QQ 人格机器人：经 NapCat（OneBot）接入，由 `bridge.mjs` 调用 DeepSeek 回复，带记忆、情绪和夜间仪式。可选接入 ESP32 语音板。
 
-当前主要面向 **本机 Windows + NapCat**，还不是可以直接丢到云端的服务。源码在本仓库的 `qqbot` 分支（`main` 是另一个项目，不要用它）。仓库只包含源码、文档和配置模板，不含密钥、真实记忆或运行时数据。
+主战场已迁到 **Linux 云服务器**（2026-12-10 起），Windows 本机那套已停。本仓库只含源码、文档与配置模板，不含密钥、真实记忆或运行时数据。当前 Linux 迁移成果在 `linux-migration-2026-12-10` 分支；`main` 与 `qqbot` 是历史分支。
+
+## 架构定位（准确说法）
+
+**主程序 = 单进程 / 单线程 / 零 npm 依赖 / 无数据库服务。外围 = 进程隔离。** 面试或介绍时按这个说，别用"微服务"（不准确）也别说"纯单体"（忽略了外围进程）。
+
+| 层 | 实现 | 说明 |
+|---|---|---|
+| 主程序 `bridge.mjs` | Node.js 单线程 ESM，**11386 行单文件** | 只 import `node:` 内置模块（http/fs/crypto/child_process...），零第三方包。没有 `package.json`，没有 `node_modules` |
+| 模块 | `lib/` 下 9 个 `.mjs` | 手写模块系统，用相对 import 串起来，不是 npm 包 |
+| 数据 | `state/` 下 75 个 JSON 文件 | **没有数据库服务**（无 MySQL/Redis/sqlite 进程）。写入是「读整份 → 改 → 写 tmp → rename」原子写 |
+| 容错 | 218 个 try 块 + 顶层 `uncaughtException` | 漏网异常 `process.exit(1)`，靠 systemd 自动拉起——**刻意设计的"崩溃即重启"自愈策略**，不是缺陷 |
+| 外围进程 | 4 个 systemd 单元 + Docker | `qqbot-bridge` / `qqbot-napcat` / `qqbot-sf-tts` / `qqbot-qr-sync`，NapCat 跑容器，各司其职、故障隔离 |
+| 回退链路 | `dsh` CLI（独立子系统，191 个 npm 包） | 直连 DeepSeek 失败时才走，**不属于桥本体**，不破坏"主程序零依赖"的说法 |
+
+> 为什么这么设计：单机、16 个用户、数据不到 1MB，加依赖/上数据库只会多一个坏点和一个故障面。要扩展，第一步是 SQLite WAL，不是 MySQL。可移植性是拷文件夹就跑，代价是单线程撞上 CPU 密集任务会阻塞。
 
 ```
 QQ 用户 ──▶ NapCat(:3000) ──HTTP POST──▶ bridge.mjs(:15500) ──▶ DeepSeek API / dsh CLI
