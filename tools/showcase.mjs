@@ -30,6 +30,9 @@ const HOST = process.env.SHOWCASE_HOST || '0.0.0.0'
 const BRIDGE = 'http://127.0.0.1:15500'
 const ADMIN_TOKEN = process.env.SHOWCASE_TOKEN || ''
 
+// 她的机主。写操作的收件人固定成这个人，不接受客户端指定。
+const OWNER_QQ = process.env.SHOWCASE_OWNER || '1000000001'
+
 // 展示页最多给看多少条聊天记录
 const MAX_LINES = 200
 
@@ -66,13 +69,29 @@ function readChat() {
   return out.slice(-MAX_LINES)
 }
 
-/** 把「他说的」和「她说的」分开，外人看的视角更清楚。 */
+/**
+ * 把「他说的」和「她说的」分开，外人看的视角更清楚。
+ *
+ * 2026-12-10：访客看的是别人跟她的私聊，这些 QQ 号不该原样公开。
+ * 统一打码成「用户 ab12」，页面上显示成 @ab12 之类。
+ * 机主自己的号也打码——不然等于告诉所有人「这号是主人」。
+ */
+const aliasMap = new Map()
+function aliasOf(who) {
+  if (!aliasMap.has(who)) {
+    const h = crypto.createHash('sha1').update(String(who)).digest('hex')
+    aliasMap.set(who, h.slice(0, 4))
+  }
+  return aliasMap.get(who)
+}
+
 function splitChat(lines) {
   const her = []
   const others = []
   for (const l of lines) {
-    if (l.dir === 'out') her.push(l)
-    else others.push(l)
+    const item = { ...l, who: aliasOf(l.who) }
+    if (l.dir === 'out') her.push(item)
+    else others.push(item)
   }
   return { her, others }
 }
@@ -356,7 +375,11 @@ const server = http.createServer(async (req, res) => {
         try {
           const o = JSON.parse(body || '{}')
           const hint = String(o.hint ?? '').trim().slice(0, 300)
-          const to = String(o.to ?? '1000000001')
+          // 2026-12-10：收件人固定成机主。
+          // 原来读客户端传的 o.to —— 拿到口令的人就能让这条 QQ 号
+          // 给任意 QQ 号发消息，等于把她的身份交出去了。
+          // 现在口令只代表「可以让她说话」，不代表「可以让她对谁说话」。
+          const to = OWNER_QQ
           const res2 = await fetch(`${BRIDGE}/say`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
