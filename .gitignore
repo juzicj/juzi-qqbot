@@ -89,3 +89,14 @@ _ppt/
 大肥鱼-项目展示-*.pptx
 大肥鱼-项目展示-*.pdf
 _sync-cloud-state/
+
+# 本地临时产物（文档生成中间件、截图、体检输出、PPT 素材）
+.doc-blocks.json
+.doc-content.json
+.facts.sh
+linux-check-result.txt
+tools/_shot_*.png
+tools/showcase.mjs.bak*
+*.bak.pre-*
+她的像素形象-*.png
+演讲备注备份-*.txt
