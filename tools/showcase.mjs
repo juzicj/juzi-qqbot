@@ -28,6 +28,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+const BG_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'bg')
 const LOG_DIR = path.join(ROOT, 'logs')
 const ARCHIVE_DIR = path.join(LOG_DIR, 'archive')
 const STATE_DIR = path.join(ROOT, 'state')
@@ -936,16 +937,19 @@ const PAGE_RAW = `<!DOCTYPE html>
 *{box-sizing:border-box}
 /* 双主题：默认「深海夜航」（暗），body[data-theme=light] 是「晴海晨光」 */
 :root{
-  --bg:#14161a;--fg:#d8dce3;--muted:#8b949e;--dim:#6e7681;--line:#2a2f38;
-  --card:#1c2026;--card2:#1b2430;--accent:#6ea8fe;--green:#3fb950;--red:#f85149;
-  --orange:#f0883e;--warn:#d29922;--band:#1a1e24;--dotoff:#2f353d;--grid:#262b33;
-  --notebg:#1a1712;--noteline:#7a5a2b;--notefg:#e8d5b5;--btn:#2d6cdf;--btnhover:#3d78e8;
+  --bg:#1d1611;--fg:#f1e8db;--muted:#b4a390;--dim:#8e7d6b;--line:#4b3a2b;
+  --card:#2a211a;--card2:#342820;--accent:#e8a44f;--green:#7fa86a;--red:#d9563f;
+  --orange:#e8913f;--warn:#d8a03a;--band:#241c15;--dotoff:#4a3b2e;--grid:#3d3125;
+  --notebg:#1a1712;--noteline:#7a5a2b;--notefg:#e8d5b5;--btn:#b4563c;--btnhover:#c4684d;
+  /* 暖色背景图：三套主题各一张，上面再压一层同色遮罩，保证正文对比度 */
+  --bgimg:url(/bg/bg-dark-a.webp);--bgveil:rgba(18,14,10,.50);
 }
 body[data-theme="light"]{
   --bg:#f6f8fb;--fg:#1f2430;--muted:#64707f;--dim:#94a0ae;--line:#e2e8f0;
   --card:#ffffff;--card2:#eef4ff;--accent:#2563eb;--green:#12926b;--red:#dc2626;
   --orange:#c2610b;--warn:#a9600a;--band:#eef2f7;--dotoff:#dde4ec;--grid:#e6ecf4;
   --notebg:#fffaf0;--noteline:#e3bf85;--notefg:#7a5620;--btn:#2563eb;--btnhover:#1d4ed8;
+  --bgimg:url(/bg/bg-light-a.webp);--bgveil:rgba(246,243,238,.52);
 }
 
 /* 绘本风：奶油纸底 + 砖红 + 橄榄绿 + 深墨描边（默认主题） */
@@ -957,6 +961,7 @@ body[data-theme="paper"]{
   --hero-sky:#cbdee4;--hero-hill:#9db37e;--hero-ground:#e8dcc0;--hero-brick:#b4563c;
   --hero-brick2:#c4684d;--hero-paper:#fbf7ec;--hero-roof:#5c7c4f;--hero-tree:#4e6e45;
   --hero-tree2:#6e8f5e;--hero-trunk:#8a6642;
+  --bgimg:url(/bg/bg-light-b.webp);--bgveil:rgba(247,241,229,.44);
 }
 body[data-theme="paper"] .card,
 body[data-theme="paper"] .panel,
@@ -972,6 +977,8 @@ body[data-theme="paper"] .hero{display:block}
   overflow:hidden;box-sizing:border-box;background:var(--bg)}
 .hero svg{display:block;width:100%;height:100%}
 body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  background-image:linear-gradient(var(--bgveil),var(--bgveil)),var(--bgimg);
+  background-size:cover;background-position:center top;background-attachment:fixed;background-repeat:no-repeat;
   font-family:"Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.6;
   transition:background .22s ease,color .22s ease}
 .wrap{max-width:860px;margin:0 auto;padding:24px 20px 56px}
@@ -2443,6 +2450,24 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && (path === '/' || path === '/index.html')) {
       return send(res, 200, 'text/html; charset=utf-8', PAGE)
+    }
+
+    // 背景图：/bg/bg-light-a.webp 这类，文件名写死白名单，不做目录穿越
+    if (req.method === 'GET' && path.startsWith('/bg/')) {
+      const key = path.slice('/bg/'.length).replace(/\.webp$/, '')
+      if (!/^bg-(light|dark)-[a-z]$/.test(key)) return json(res, 400, { error: '没有这张图' })
+      let buf
+      try {
+        buf = fs.readFileSync(BG_DIR + '/' + key + '.webp')
+      } catch {
+        return json(res, 404, { error: '没有这张图' })
+      }
+      res.writeHead(200, {
+        'content-type': 'image/webp',
+        'content-length': buf.length,
+        'cache-control': 'public, max-age=604800',
+      })
+      return res.end(buf)
     }
 
     // 只读接口：任何人都能看，但内容是脱敏后的
