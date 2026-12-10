@@ -5388,7 +5388,13 @@ ${numbered}
   let capTier = 'normal'
   if (whisperNow) capTier = 'whisper'          // 低语：最短、最软
   else if (maskNow) capTier = 'masked'      // 2026-11-07 回归修复：原来是独立 if，会把 whisper 覆盖掉
-  else if (isQuietNight()) capTier = 'masked'
+  // 2026-12-10：静默夜不再压回复长度。
+  // 原来这里还有一行 else if (isQuietNight()) capTier = 'masked' ——
+  // 静默夜是「愿望提了几次没下文，她闹别扭」，本意是她主动不理你，
+  // 结果连你主动找她说话也一起被压成「不超过 25 个字，一句就够」，
+  // 表现为整整一天都在只回一条。搬上云服务器后连续复现。
+  // 现在静默夜只管主动行为（maybeChatter / maybeProactivePoke 会跳过），
+  // 你找她说话时她照常回，只是语气闷一点、话少一点。
   else if (multiTurn) capTier = 'multi'
   else if (asksThinking || emotional) capTier = 'think'
   else if (trivial) capTier = 'trivial'
@@ -5567,7 +5573,12 @@ ${numbered}
       const freeSlot = () => { if (slotHeld) { slotHeld = false; releaseSlot() } }
     try {
       // 聊太久了就换会话，否则上下文越长回复越慢
-      if (sessions[key] && shouldRotateSession(key)) {
+      // 2026-12-09：原来写成 `sessions[key] && shouldRotateSession(key)`。
+      // 裸 API（directApi）那条路回来的 sessionId 恒为 null，于是 sessions[key]
+      // 每次都是 null（falsy）→ 轮换永远被跳过，而 bumpSessionTurn 照旧 +1。
+      // 结果：机主会话数到 92 轮（上限 40）还从不轮换，上下文越滚越长。
+      // 现在只看轮数，不再拿 sessions[key] 当前置条件。
+      if (shouldRotateSession(key)) {
         log(`SESSION 轮换 ${key}（已聊 ${sessionTurns[key]} 轮）`)
         delete sessions[key]
         saveSessions()
@@ -8451,8 +8462,20 @@ async function probeOneBot() {
   }
 }
 
-/** QQ 发不出去的时候只能走桌面——弹窗最不容易漏看。 */
+/**
+ * QQ 发不出去的时候只能走桌面——弹窗最不容易漏看。
+ *
+ * 2026-12-10：Linux 上没有 powershell.exe，spawn 直接 ENOENT。
+ * 这个异常没被吃掉，往上冒泡把整个桥带走了：systemd 10 秒后拉起，
+ * 看门狗再探不通、又再弹一次 —— 今天凌晨因此崩了 129 次，
+ * OneBot 空转 757 次（01:00-14:00 整段白跑）。
+ * 现在：只有 Windows 才弹窗；其它平台只记日志，弹窗交给 QQ 消息通道。
+ */
 function notifyDesktop(title, message) {
+  if (process.platform !== 'win32') {
+    log(`WARN ${title}：${message}（本机不是 Windows，没有桌面弹窗，改走 QQ 通知）`)
+    return
+  }
   try {
     const script = 'Add-Type -AssemblyName System.Windows.Forms; '
       + `[System.Windows.Forms.MessageBox]::Show(${JSON.stringify(message)}, ${JSON.stringify(title)}, 'OK', 'Warning')`
