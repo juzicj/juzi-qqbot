@@ -62,10 +62,10 @@ QQ 用户 ──▶ NapCat(:3000) ──HTTP POST──▶ bridge.mjs(:15500) �
 
 这一步是在本机把源码跑起来，还不是把正在运行的机器人部署到云服务器。
 
-1. 只克隆 `qqbot` 分支（不要用 `main`）：
+1. 克隆仓库（默认分支就是 `linux-migration-2026-12-10`；`main`、`qqbot` 是历史分支，不要用）：
 
 ```powershell
-git clone -b qqbot --single-branch https://github.com/juzicj/dsh-superagent-playground.git qqbot
+git clone https://github.com/juzicj/juzi-qqbot.git qqbot
 cd qqbot
 ```
 
@@ -98,6 +98,22 @@ node tools/restart-bridge.mjs         # 安全重启（等空闲再切）
 node tools/test-memory-retrieve.mjs   # 记忆检索合成测试
 node tools/demo-memory-retrieve.mjs   # 记忆检索对照演示（合成数据）
 ```
+
+## 公网展示页（可选）
+
+`tools/showcase.mjs` 是一个独立进程，只读地展示她今天在干什么、最近聊了什么，页面里还能直接跟她对话和发语音。它不写任何状态、不碰 OneBot，挂了也不影响她聊天。
+
+```bash
+SHOWCASE_PORT=8080 SHOWCASE_HOST=0.0.0.0 \
+SHOWCASE_TOKEN=写操作的令牌 \
+SHOWCASE_PUBLIC_HOST=你的服务器地址 \
+node tools/showcase.mjs
+```
+
+- 只读接口：`/api/state`、`/api/chat?date=`、`/api/search?q=`、`/api/voice/<key>.mp3`
+- 对话接口：`/api/webchat`（文字）、`/api/webvoice`（音频，服务端转码后交云端听写）
+- 网页对话不落盘：上下文、合成语音、额度计数全在进程内存，重启即忘；额度按 IP 计（每分钟 6 句 / 每天 300 句）
+- 展示页本身不含公网地址，部署时用 `SHOWCASE_PUBLIC_HOST` 注入
 
 ## 目录
 
