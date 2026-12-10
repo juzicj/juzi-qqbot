@@ -12,6 +12,7 @@
  */
 
 import http from 'node:http'
+import { createActivity } from './lib/activity.mjs'
 import { execFileSync, spawn, execSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -1601,7 +1602,11 @@ function takeIgnored(userId) {
 
 // ---------------------------------------------------------------- OneBot 发送
 
-async function onebot(action, payload) {
+function onebot(action, payload) {
+  return activity.run(() => onebotCore(action, payload))
+}
+
+async function onebotCore(action, payload) {
   const url = `${cfg.onebot.apiBase}/${action}`
   const headers = { 'content-type': 'application/json' }
   if (cfg.onebot.token) headers.authorization = `Bearer ${cfg.onebot.token}`
@@ -1798,7 +1803,11 @@ async function sendBubbles(target, text, maxBubbles = cfg.policy.maxBubbles, log
   }
 }
 
-async function sendTo(target, text, options = {}) {
+function sendTo(target, text, options = {}) {
+  return activity.run(() => sendToCore(target, text, options))
+}
+
+async function sendToCore(target, text, options = {}) {
   const groupOverride = target.type === 'group'
     ? cfg.policy.groupRules[target.groupId]?.maxBubbles
     : undefined
@@ -2162,6 +2171,18 @@ async function runDsh(task, sessionId) {
 }
 
 // ---------------------------------------------------------------- 并发与串行
+
+const activity = createActivity()
+let shuttingDown = false
+function activityHealth() {
+  const buffered = [...chatBuffer.values()].reduce((n, slot) => n + slot.items.length, 0)
+  return {
+    activeTasks: activity.pending,
+    buffered,
+    draining: shuttingDown,
+    idle: activity.pending === 0 && buffered === 0 && globalSlots.used === 0 && globalSlots.waiters.length === 0,
+  }
+}
 
 const perKeyChain = new Map()
 const globalSlots = { used: 0, waiters: [] }
@@ -2899,7 +2920,11 @@ function isAllowedGroup(groupId) {
 const handledRequestFlags = new Set()
 const greetedAt = new Map()
 
-async function handleRequest(event) {
+function handleRequest(event) {
+  return activity.run(() => handleRequestCore(event))
+}
+
+async function handleRequestCore(event) {
   const userId = String(event.user_id ?? '')
   const type = event.request_type ?? ''
   log(`REQUEST ${type} 来自 ${userId} flag=${String(event.flag ?? '').slice(0, 60)} 附言=${String(event.comment ?? '').slice(0, 40)}`)
@@ -2965,7 +2990,11 @@ async function handleRequest(event) {
  * 戳一戳：QQ 里有人点两下她的头像。
  * 这事得让她知道——被戳了还无动于衷，就不像个活人了。
  */
-async function handleNotice(event) {
+function handleNotice(event) {
+  return activity.run(() => handleNoticeCore(event))
+}
+
+async function handleNoticeCore(event) {
   const sub = String(event.sub_type ?? '')
   const type = String(event.notice_type ?? '')
   if (!(type === 'notify' && (sub === 'poke' || sub === 'poke_recall'))) return
@@ -3118,7 +3147,11 @@ function bufferPrivateMessage(event) {
 }
 
 /** 把连着几条私聊合成一段，交给她一次读完。 */
-async function handlePrivateBatch(batch) {
+function handlePrivateBatch(batch) {
+  return activity.run(() => handlePrivateBatchCore(batch))
+}
+
+async function handlePrivateBatchCore(batch) {
   const last = batch[batch.length - 1]
   const parts = []
   const stickers = []
@@ -3186,7 +3219,11 @@ function bufferGroupMessage(event) {
 }
 
 /** 把一批群消息合成一次处理：文本按行带上说话人，图片/表情照收。 */
-async function handleMessageBatch(batch) {
+function handleMessageBatch(batch) {
+  return activity.run(() => handleMessageBatchCore(batch))
+}
+
+async function handleMessageBatchCore(batch) {
   const last = batch[batch.length - 1]
   const lines = []
   const images = []
@@ -4436,7 +4473,11 @@ function noteLostMessage(event, error) {
     .catch(() => {})
 }
 
-async function handleMessage(event, extra = {}) {
+function handleMessage(event, extra = {}) {
+  return activity.run(() => handleMessageCore(event, extra))
+}
+
+async function handleMessageCore(event, extra = {}) {
   // 2026-11-08：原来这行是 函数签名 {  let keywordTarget = ''   // 注释 挤在一行——
   // 注释一旦被误伤就会吞掉同一行后面的代码（这个项目一天出过三次同类事故）。拆开写。
   let keywordTarget = ''   // 群里叫她的人，@ 时用
@@ -5839,6 +5880,7 @@ function minuteStamp(now) {
  * 你那边就是"先愣二十秒，然后连收两拨"——很像机器。
  */
 function autoRunSlot(label) {
+  if (shuttingDown) return false
   const gap = Date.now() - lastAutoRunAt
   if (gap < cfg.policy.autoMinGapMs) {
     log(`SKIP ${label}：${Math.round(gap / 60_000)} 分钟前刚有自动任务，错开 ${
@@ -5856,9 +5898,11 @@ function autoRunSlot(label) {
  */
 let voiceChain = Promise.resolve()
 function enqueueVoice(task) {
+  const end = activity.begin()
   voiceChain = voiceChain
     .then(() => task())
     .catch(error => log('WARN 语音队列异常 ' + error.message))
+    .finally(end)
   return voiceChain
 }
 
@@ -6221,7 +6265,12 @@ function doodleBlock(text, isGroup, isOwner) {
 画完再说一句话，别只发图。】\n`
 }
 
-async function fireProactive(item) {
+function fireProactive(item) {
+  if (shuttingDown) return Promise.resolve()
+  return activity.run(() => fireProactiveCore(item))
+}
+
+async function fireProactiveCore(item) {
   const userId = String(item.userId ?? '')
   if (!cfg.policy.allowUsers.includes(userId)) {
     log(`SKIP 主动消息：${userId} 不在白名单里，不发`)
@@ -6349,7 +6398,12 @@ const chatterTimer = { handle: null }
  * 主动戳人：挑一个白名单里"好久没说话"的人，戳一下。
  * 为什么用戳：比群发一句"在吗"轻，被戳的人一般会回一下，成本最低。
  */
-async function maybeProactivePoke() {
+function maybeProactivePoke() {
+  if (shuttingDown) return Promise.resolve()
+  return activity.run(() => maybeProactivePokeCore())
+}
+
+async function maybeProactivePokeCore() {
   const cfgP = cfg.pokeProactive
   if (!cfgP.enable) return
   if (isQuietNight()) { log('SKIP 拍一拍：愿望一直没下文，今晚不主动'); return }
@@ -6456,7 +6510,12 @@ function recentTalkers(hours = 24, max = 3) {
   }))
 }
 
-async function greetRecent(reason = '回到线上了') {
+function greetRecent(reason = '回到线上了') {
+  if (shuttingDown) return Promise.resolve()
+  return activity.run(() => greetRecentCore(reason))
+}
+
+async function greetRecentCore(reason = '回到线上了') {
   if (Date.now() - greetLastAt < 60 * 60_000) {
     log('SKIP 问候：一小时前刚发过')
     return
@@ -6494,7 +6553,12 @@ async function greetRecent(reason = '回到线上了') {
   }
 }
 
-async function maybeChatter() {
+function maybeChatter() {
+  if (shuttingDown) return Promise.resolve()
+  return activity.run(() => maybeChatterCore())
+}
+
+async function maybeChatterCore() {
   if (isQuietNight()) { log('SKIP 闲聊：愿望一直没下文，今晚不主动'); return }
   // 状态不好就不主动找人说话（同"拍一拍"）
   if (vitalityFactor() < 0.5) { log(`SKIP 闲聊：今天状态 ${vitalityFactor().toFixed(2)}，不主动`); return }
@@ -7669,7 +7733,12 @@ async function writeMemoir(dayStr) {
     log('ERR 回忆录失败 ' + error.message)
   }
 }
-async function nightWork() {
+function nightWork() {
+  if (shuttingDown) return Promise.resolve()
+  return activity.run(() => nightWorkCore())
+}
+
+async function nightWorkCore() {
   const today = dayKey()
   // 搁太久的愿望要变成怨气，否则"提了不作数"这件事她永远记不住
   ageWishes()
@@ -8321,7 +8390,12 @@ async function maybePostFromChat(userId, rounds, isGroup = false) {
     releaseSlot()
   }
 }
-async function maybeQzonePost() {
+function maybeQzonePost() {
+  if (shuttingDown) return Promise.resolve()
+  return activity.run(() => maybeQzonePostCore())
+}
+
+async function maybeQzonePostCore() {
   if (Math.random() > cfg.qzone.chance) {
     log(`SKIP 动态：这次抽签没中（概率 ${cfg.qzone.chance}）`)
     return
@@ -10096,7 +10170,12 @@ function pickSongTarget(reserveOne = false) {
 }
 
 /** 发起一次推荐。 */
-async function maybeRecommendSong(opts = {}) {
+function maybeRecommendSong(opts = {}) {
+  if (shuttingDown) return Promise.resolve()
+  return activity.run(() => maybeRecommendSongCore(opts))
+}
+
+async function maybeRecommendSongCore(opts = {}) {
   if (!cfg.songRec?.enable) return
   reloadSongRec()
   try {
@@ -10776,7 +10855,12 @@ async function sendGroupMessage(groupId, text, atQq = '') {
   chatLog('out', `群${groupId}`, atQq === '' ? text : `@${atQq} ${text}`)
 }
 
-async function maybeGroupChatter() {
+function maybeGroupChatter() {
+  if (shuttingDown) return Promise.resolve()
+  return activity.run(() => maybeGroupChatterCore())
+}
+
+async function maybeGroupChatterCore() {
   const { groupId } = cfg.groupChatter
   if (groupId === '' || !cfg.policy.allowGroups.includes(groupId)) return
   if (Math.random() > cfg.groupChatter.chance) {
@@ -10961,9 +11045,11 @@ const server = http.createServer((req, res) => {
     const full = {
       ok: true,
       uptime: Math.round(process.uptime()),
+      pid: process.pid,
       sessions: Object.keys(sessions).length,
       running: globalSlots.used,
       queued: globalSlots.waiters.length,
+      ...activityHealth(),
       dsh: { home: cfg.dsh.home, cwd: cfg.dsh.cwd, bin: cfg.dsh.bin },
       policy: {
         allowAll: cfg.policy.allowAll,
@@ -10976,10 +11062,15 @@ const server = http.createServer((req, res) => {
       uptime: Math.round(process.uptime()),
       running: globalSlots.used,
       queued: globalSlots.waiters.length,
+      ...activityHealth(),
     }
     const body = JSON.stringify(isLocal ? full : lite, null, 2)
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
     res.end(body)
+    return
+  }
+  if (shuttingDown) {
+    res.writeHead(503, { 'retry-after': '5' }).end('draining')
     return
   }
   // 2026-11-07：立刻写一篇今天的回忆录（只允许本机）。
@@ -11142,6 +11233,7 @@ const server = http.createServer((req, res) => {
     if (raw.length > 2_000_000) req.destroy()
   })
   req.on('end', () => {
+    if (shuttingDown) { res.writeHead(503, { 'retry-after': '5' }).end('draining'); return }
     // OneBot 要求尽快 204，慢的活儿自己异步干
     res.writeHead(204).end()
     let event
@@ -11366,20 +11458,19 @@ process.on('uncaughtException', error => {
 // 收到退出信号时，别立刻掐断正在跑的 dsh。
 // 之前重启会把处理到一半的消息直接带走——长安问"能把这个表情包发我吗"，
 // 她图都读完了、正要回，进程被 kill，那条就永远没答复。
-let shuttingDown = false
 async function gracefulExit(signal) {
   if (shuttingDown) return
   shuttingDown = true
   log(`收到 ${signal}，等正在处理的对话收尾（最多 25 秒）`)
   const deadline = Date.now() + 25_000
   while (Date.now() < deadline) {
-    if (globalSlots.used === 0 && globalSlots.waiters.length === 0) break
+    if (activityHealth().idle) break
     await new Promise(r => setTimeout(r, 300))
   }
-  const left = globalSlots.used + globalSlots.waiters.length
-  if (left > 0) log(`还有 ${left} 个在跑，不等了`)
+  const status = activityHealth()
+  if (!status.idle) log('WARN 排空超时，仍有任务：' + JSON.stringify(status))
   else log('都处理完了，退出')
-  process.exit(0)
+  process.exit(status.idle ? 0 : 1)
 }
 
 process.on('SIGINT', () => { gracefulExit('SIGINT').catch(() => process.exit(1)) })
