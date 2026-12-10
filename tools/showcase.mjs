@@ -932,6 +932,7 @@ const PAGE_RAW = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5efdf">
 <title>大肥鱼 · 现在在干什么</title>
 <style>
 *{box-sizing:border-box}
@@ -945,16 +946,16 @@ const PAGE_RAW = `<!DOCTYPE html>
   --bgimg:url(/bg/bg-dark-a.webp);--bgveil:rgba(18,14,10,.50);
 }
 body[data-theme="light"]{
-  --bg:#f6f8fb;--fg:#1f2430;--muted:#64707f;--dim:#94a0ae;--line:#e2e8f0;
-  --card:#ffffff;--card2:#eef4ff;--accent:#2563eb;--green:#12926b;--red:#dc2626;
-  --orange:#c2610b;--warn:#a9600a;--band:#eef2f7;--dotoff:#dde4ec;--grid:#e6ecf4;
-  --notebg:#fffaf0;--noteline:#e3bf85;--notefg:#7a5620;--btn:#2563eb;--btnhover:#1d4ed8;
-  --bgimg:url(/bg/bg-light-a.webp);--bgveil:rgba(246,243,238,.52);
+  --bg:#f7f2e9;--fg:#2b241c;--muted:#6b6152;--dim:#8a7d69;--line:#e3d8c6;
+  --card:#fffdf7;--card2:#f7ecdb;--accent:#b4563c;--green:#5c7c4f;--red:#bf3a2b;
+  --orange:#c2610b;--warn:#a9600a;--band:#f1e8d5;--dotoff:#e0d5c2;--grid:#e6dcc9;
+  --notebg:#fffaf0;--noteline:#e3bf85;--notefg:#7a5620;--btn:#b4563c;--btnhover:#9d4630;
+  --bgimg:url(/bg/bg-light-a.webp);--bgveil:rgba(247,242,233,.62);
 }
 
 /* 绘本风：奶油纸底 + 砖红 + 橄榄绿 + 深墨描边（默认主题） */
 body[data-theme="paper"]{
-  --bg:#f5efdf;--fg:#2e2a24;--muted:#6b6152;--dim:#9c9080;--line:#d8cdb3;
+  --bg:#f5efdf;--fg:#2e2a24;--muted:#5f5647;--dim:#8a7d69;--line:#d8cdb3;
   --card:#fffdf3;--card2:#fbefd8;--accent:#b4563c;--green:#5c7c4f;--red:#bf3a2b;
   --orange:#c97b2a;--warn:#a9701a;--band:#f1e8d3;--dotoff:#e2d8c1;--grid:#e3d9c1;
   --notebg:#fff8e8;--noteline:#e0c48e;--notefg:#7a5620;--btn:#b4563c;--btnhover:#9d4630;
@@ -976,11 +977,16 @@ body[data-theme="paper"] .hero{display:block}
 .hero{display:none;height:112px;margin:0 0 16px;border:1.5px solid #2e2a24;border-radius:14px;
   overflow:hidden;box-sizing:border-box;background:var(--bg)}
 .hero svg{display:block;width:100%;height:100%}
-body{margin:0;padding:0;background:var(--bg);color:var(--fg);
-  background-image:linear-gradient(var(--bgveil),var(--bgveil)),var(--bgimg);
-  background-size:cover;background-position:center top;background-attachment:fixed;background-repeat:no-repeat;
+body{margin:0;padding:0;color:var(--fg);
   font-family:"Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.6;
-  transition:background .22s ease,color .22s ease}
+  transition:color .22s ease}
+/* 背景层单独放在固定定位的伪元素里：手机浏览器不认 background-attachment:fixed，
+   但认 position:fixed，这样滚动时背景才真的不动，也不会被整页高度拉变形 */
+body::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;pointer-events:none;
+  background-color:var(--bg);
+  background-image:linear-gradient(var(--bgveil),var(--bgveil)),var(--bgimg);
+  background-size:cover;background-position:center top;background-repeat:no-repeat;
+  transition:background-color .22s ease}
 .wrap{max-width:860px;margin:0 auto;padding:24px 20px 56px}
 header{border-bottom:1px solid var(--line);padding-bottom:15px;margin-bottom:15px}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -1781,7 +1787,7 @@ function drawTrend(hourly){
 
   const cs = getComputedStyle(document.body)
   const cGrid = (cs.getPropertyValue('--grid')||'').trim() || '#262b33'
-  const cAcc = (cs.getPropertyValue('--accent')||'').trim() || '#6ea8fe'
+  const cAcc = (cs.getPropertyValue('--accent')||'').trim() || '#e8a44f'
   const cGrn = (cs.getPropertyValue('--green')||'').trim() || '#3fb950'
   const cDim = (cs.getPropertyValue('--dim')||'').trim() || '#6e7681'
 
@@ -1852,7 +1858,7 @@ function drawWeek(week){
 
   const cs = getComputedStyle(document.body)
   const cGrid = (cs.getPropertyValue('--grid')||'').trim() || '#262b33'
-  const cAcc = (cs.getPropertyValue('--accent')||'').trim() || '#6ea8fe'
+  const cAcc = (cs.getPropertyValue('--accent')||'').trim() || '#e8a44f'
   const cGrn = (cs.getPropertyValue('--green')||'').trim() || '#3fb950'
   const cDim = (cs.getPropertyValue('--dim')||'').trim() || '#6e7681'
 
@@ -2034,7 +2040,7 @@ function showTab(name){
 
 // 三套主题：绘本纸（默认）→ 晴海晨光 → 深海夜航，按钮上写的是「下一套」
 const THEMES = ['paper', 'light', 'dark']
-const THEME_NAME = { paper: '绘本纸', light: '晴海晨光', dark: '深海夜航' }
+const THEME_NAME = { paper: '绘本纸', light: '暖阳纸白', dark: '琥珀夜航' }
 const THEME_KEY = 'qqbot.theme2'
 
 function applyTheme(t){
@@ -2043,10 +2049,16 @@ function applyTheme(t){
   const btn = document.getElementById('theme-btn')
   if(btn){
     const next = THEMES[(THEMES.indexOf(t) + 1) % THEMES.length]
-    btn.textContent = THEME_NAME[next]
+    btn.textContent = THEME_NAME[t]
     btn.title = '当前：' + THEME_NAME[t] + ' · 点一下换成「' + THEME_NAME[next] + '」'
   }
   try{ localStorage.setItem(THEME_KEY, t) }catch(e){}
+  // 手机浏览器地址栏/状态栏跟着主题的底色走
+  var meta = document.querySelector('meta[name=theme-color]')
+  if(meta){
+    var bgc = (getComputedStyle(document.body).getPropertyValue('--bg') || '').trim()
+    if(bgc) meta.setAttribute('content', bgc)
+  }
   if(cache.hourly && curTab==='overview'){ drawTrend(cache.hourly); drawWeek(cache.week) }
 }
 
@@ -2433,6 +2445,12 @@ setWState()
 // 先验一下存着的口令，再拉数据 —— 不然第一次拿到的只是不含网页对话的公开视图
 refreshQuota().then(function(){ load() })
 setInterval(load, 10000)
+// 另外两套主题的背景图提前拉好：切主题时不会空一瞬
+setTimeout(function(){
+  ;['/bg/bg-light-a.webp','/bg/bg-light-b.webp','/bg/bg-dark-a.webp'].forEach(function(u){
+    var im = new Image(); im.src = u
+  })
+}, 1200)
 window.addEventListener('resize', function(){ if(cache.hourly){ drawTrend(cache.hourly); drawWeek(cache.week) } })
 </script>
 </body>
