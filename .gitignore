@@ -80,3 +80,12 @@ _esp32server/test_client/asr_messages.txt
 # 编辑器
 .DS_Store
 Thumbs.db
+
+# WorkBuddy 会话记忆（含服务器连接信息/运维记录，非项目代码）
+.workbuddy/
+
+# 展示材料与PPT工程（127MB，含本机路径，不入代码库）
+_ppt/
+大肥鱼-项目展示-*.pptx
+大肥鱼-项目展示-*.pdf
+_sync-cloud-state/

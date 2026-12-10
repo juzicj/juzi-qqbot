@@ -108,3 +108,15 @@ node tools/demo-memory-retrieve.mjs   # 记忆检索对照演示（合成数据�
 ## 文档
 
 先看 `docs/项目地图-2026-11-22.md` 和 `_改之前先看这个.md`。ESP32 语音与 C3 副屏见 `_esp32server/README_语音接入.md` 和 `_esp32server/C3开发指南.md`。C3 固件复制 `firmware/c3/config.example.py` 为 `config.py` 后填写本机 WiFi，不要把密码提交进仓库。
+
+### 云服务器（Linux / 阿里云，当前生效）
+
+2026-12-10 起主战场迁到阿里云 Ubuntu ECS（<ALIYUN_IP>，部署根 `/opt/qqbot`），Windows 本机与腾讯云 Windows Server（<LEGACY_TX_IP>）那套已停。先看：
+
+- `docs/cloud-server/Linux迁移验收-2026-12-10.md` —— 本机的实测验收、两版 config 差异逐项判定、state 记忆数据核对、运维铁律
+- `docs/cloud-server/运维手册-服务器原件.md` —— 服务/日志/扫码/常用命令速查
+- `docs/cloud-server/交接-2026-12-10-服务器原件.md` —— 迁移全过程
+
+`docs/cloud-server/` 下其余标着 <LEGACY_TX_IP> / `C:\qqbot` 的文件是 Windows Server 时代的历史存档，仅作参考。
+
+> 安全：`config.json`、`sf_tts.json`、`dsh-home/.credentials.yaml` 均含真实密钥，权限 600，不要提交进 git。
