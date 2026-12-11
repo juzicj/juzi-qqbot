@@ -104,3 +104,6 @@ tools/showcase.mjs.bak*
 # 本机异地备份（体积大，绝不入库）
 qqbot-offsite-backup/
 *-offsite-backup/
+
+# 本次目录整理归档（只移动不删除，含旧版PPT/同步快照/模型缓存，绝不入库）
+_整理-2026-12-11/
