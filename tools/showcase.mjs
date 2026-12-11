@@ -70,11 +70,22 @@ function voiceFileExists(key) {
 const voiceDurCache = new Map()
 /** file：磁盘路径；Buffer：内存里的 mp3，走 stdin，不落盘 */
 function mp3Duration(src) {
+  // ffprobe 从 stdin（pipe:0 / -）读 mp3 一律回 N/A（2026-12-11 实测），
+  // 所以合成出来的 buffer 只能先落临时文件再量，量完立刻删——不进 logs
+  if (Buffer.isBuffer(src)) {
+    const tmp = path.join(os.tmpdir(), 'wvd-' + process.pid + '-' + crypto.randomBytes(4).toString('hex') + '.mp3')
+    try {
+      fs.writeFileSync(tmp, src)
+      return mp3Duration(tmp)
+    } catch {
+      return 0
+    } finally {
+      try { fs.unlinkSync(tmp) } catch { /* 删不掉就算了，/tmp 自己会清 */ }
+    }
+  }
   const args = ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0']
   try {
-    const out = Buffer.isBuffer(src)
-      ? execFileSync('ffprobe', args.concat(['pipe:0']), { encoding: 'utf8', timeout: 3000, input: src })
-      : execFileSync('ffprobe', args.concat([src]), { encoding: 'utf8', timeout: 3000 })
+    const out = execFileSync('ffprobe', args.concat([src]), { encoding: 'utf8', timeout: 3000 })
     return Math.round(Number(String(out).trim()) || 0)
   } catch {
     return 0
