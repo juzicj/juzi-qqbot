@@ -28,7 +28,8 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
-const BG_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'bg')
+const TOOLS_DIR = path.dirname(fileURLToPath(import.meta.url))
+const BG_DIR = path.join(TOOLS_DIR, 'bg')
 const LOG_DIR = path.join(ROOT, 'logs')
 const ARCHIVE_DIR = path.join(LOG_DIR, 'archive')
 const STATE_DIR = path.join(ROOT, 'state')
@@ -1034,17 +1035,26 @@ const PAGE_RAW = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f5efdf">
+<meta name="description" content="大肥鱼是一个有情绪、有记忆的 QQ 人格机器人。这个页面只读地展示她今天在干什么、最近跟谁聊了什么，你也能直接跟她说两句。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="大肥鱼 · 现在在干什么">
+<meta property="og:description" content="有情绪、有记忆的 QQ 人格机器人 · 只读展示">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b4563c'/%3E%3Cpath d='M7 12c4-4 14-4 18 0-1 8-4 11-9 11s-8-3-9-11z' fill='%23fbf7ec'/%3E%3Ccircle cx='13' cy='16' r='1.7' fill='%232e2a24'/%3E%3Ccircle cx='19' cy='16' r='1.7' fill='%232e2a24'/%3E%3C/svg%3E">
 <title>大肥鱼 · 现在在干什么</title>
 <style>
 *{box-sizing:border-box}
 /* 双主题：默认「深海夜航」（暗），body[data-theme=light] 是「晴海晨光」 */
 :root{
   --bg:#1d1611;--fg:#f1e8db;--muted:#b4a390;--dim:#8e7d6b;--line:#4b3a2b;
+  --font-display:"KaiTi","STKaiti","Kaiti SC","楷体","Songti SC","STSong","SimSun",serif;
+  --font-body:"Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif;
   --card:#2a211a;--card2:#342820;--accent:#e8a44f;--green:#7fa86a;--red:#d9563f;
   --orange:#e8913f;--warn:#d8a03a;--band:#241c15;--dotoff:#4a3b2e;--grid:#3d3125;
   --notebg:#1a1712;--noteline:#7a5a2b;--notefg:#e8d5b5;--btn:#b4563c;--btnhover:#c4684d;
   /* 暖色背景图：三套主题各一张，上面再压一层同色遮罩，保证正文对比度 */
   --bgimg:url(/bg/bg-dark-a.webp);--bgveil:rgba(18,14,10,.50);
+  --hero-sky:#243040;--hero-hill:#31443a;--hero-ground:#2b2620;--hero-brick:#8c4a37;--hero-brick2:#a25c44;
+  --hero-paper:#d9cdb4;--hero-roof:#3f5c3a;--hero-tree:#2f4a31;--hero-tree2:#3d5c3c;--hero-trunk:#4a3729;
 }
 body[data-theme="light"]{
   --bg:#f7f2e9;--fg:#2b241c;--muted:#6b6152;--dim:#8a7d69;--line:#e3d8c6;
@@ -1052,6 +1062,8 @@ body[data-theme="light"]{
   --orange:#c2610b;--warn:#a9600a;--band:#f1e8d5;--dotoff:#e0d5c2;--grid:#e6dcc9;
   --notebg:#fffaf0;--noteline:#e3bf85;--notefg:#7a5620;--btn:#b4563c;--btnhover:#9d4630;
   --bgimg:url(/bg/bg-light-a.webp);--bgveil:rgba(247,242,233,.62);
+  --hero-sky:#d9e8ea;--hero-hill:#a9bf88;--hero-ground:#efe5c9;--hero-brick:#b4563c;--hero-brick2:#c4684d;
+  --hero-paper:#fbf7ec;--hero-roof:#5c7c4f;--hero-tree:#4e6e45;--hero-tree2:#6e8f5e;--hero-trunk:#8a6642;
 }
 
 /* 绘本风：奶油纸底 + 砖红 + 橄榄绿 + 深墨描边（默认主题） */
@@ -1074,12 +1086,12 @@ body[data-theme="paper"] .stream-tools button{border-color:#2e2a24}
 body[data-theme="paper"] .card,
 body[data-theme="paper"] .panel{border-width:1.5px;border-radius:14px;box-shadow:0 2px 0 rgba(46,42,36,.07)}
 body[data-theme="paper"] .tab.on{border-bottom-width:3px}
-body[data-theme="paper"] .hero{display:block}
-.hero{display:none;height:112px;margin:0 0 16px;border:1.5px solid #2e2a24;border-radius:14px;
+body[data-theme="paper"] .hero{border-color:#2e2a24}
+.hero{display:block;height:112px;margin:0 0 16px;border:1.5px solid var(--line);border-radius:14px;
   overflow:hidden;box-sizing:border-box;background:var(--bg)}
 .hero svg{display:block;width:100%;height:100%}
 body{margin:0;padding:0;color:var(--fg);
-  font-family:"Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.6;
+  font-family:var(--font-body);font-size:14px;line-height:1.6;
   transition:color .22s ease}
 /* 背景层单独放在固定定位的伪元素里：手机浏览器不认 background-attachment:fixed，
    但认 position:fixed，这样滚动时背景才真的不动，也不会被整页高度拉变形 */
@@ -1088,10 +1100,10 @@ body::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;
   background-image:linear-gradient(var(--bgveil),var(--bgveil)),var(--bgimg);
   background-size:cover;background-position:center top;background-repeat:no-repeat;
   transition:background-color .22s ease}
-.wrap{max-width:860px;margin:0 auto;padding:24px 20px 56px}
+.wrap{max-width:860px;margin:0 auto;padding:24px 20px calc(56px + env(safe-area-inset-bottom, 0px))}
 header{border-bottom:1px solid var(--line);padding-bottom:15px;margin-bottom:15px}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
-h1{font-size:22px;margin:0;letter-spacing:.5px}
+h1{font-family:var(--font-display);font-size:26px;margin:0;line-height:1.3}
 .theme-btn{background:var(--card);border:1px solid var(--line);color:var(--muted);padding:5px 12px;
   border-radius:20px;cursor:pointer;font-size:12px;white-space:nowrap;font-family:inherit}
 .theme-btn:hover{color:var(--fg);border-color:var(--accent)}
@@ -1109,7 +1121,7 @@ h1{font-size:22px;margin:0;letter-spacing:.5px}
 .card .k{color:var(--muted);font-size:11px;letter-spacing:1px;margin-bottom:5px}
 .card .v{font-size:17px}
 .card .v small{font-size:12px;color:var(--muted);font-weight:400}
-h2{font-size:15px;font-weight:500;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h2{font-family:var(--font-display);font-size:18px;font-weight:500;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 h2 .n{color:var(--muted);font-size:12px;font-weight:400;margin-left:6px}
 /* 面板 */
 .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px 16px;margin-bottom:16px}
@@ -1141,7 +1153,7 @@ h2 .n{color:var(--muted);font-size:12px;font-weight:400;margin-left:6px}
 .avt{flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:var(--card2);color:var(--muted);
   display:flex;align-items:center;justify-content:center;font-size:11px;border:1px solid var(--line);overflow:hidden}
 .tline.out .avt{background:var(--accent);color:#fff;border-color:var(--accent)}
-.tmain{max-width:calc(100% - 48px);min-width:0}
+.tmain{max-width:min(calc(100% - 48px),620px);min-width:0}
 .tline.out .tmain{text-align:right}
 .tmeta{font-size:11px;color:var(--dim);margin-bottom:3px}
 .bb{display:inline-block;text-align:left;background:var(--card);border:1px solid var(--line);
@@ -1277,6 +1289,27 @@ footer code{background:var(--card);padding:1px 5px;border-radius:3px;font-size:1
 .cloud{display:flex;flex-wrap:wrap;gap:4px 13px;align-items:baseline;padding:2px 0 4px}
 .cloud span{color:var(--accent);line-height:1.45}
 .cloud span.big{font-weight:600;color:var(--orange)}
+/* 键盘焦点要看得见 */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:5px}
+input:focus{outline:none}
+input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* 日期条：藏滚动条，两边做渐隐 */
+.days{scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.days{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%)}
+/* 头像：她用真图，别人用首字 */
+.avt img{width:100%;height:100%;object-fit:cover;display:block}
+/* 回到最新 */
+.jump{position:fixed;right:16px;bottom:16px;z-index:40;display:none;background:var(--accent);color:#fff;
+  border:none;border-radius:999px;padding:9px 16px;font-size:12.5px;font-family:inherit;cursor:pointer;
+  box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.jump.on{display:block}
+.jump:hover{background:var(--btnhover)}
+/* 尊重系统的「减少动效」 */
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
 /* 手机：一列到底，别让人左右横滑 */
 @media (max-width:640px){
   .wrap{padding:16px 12px 44px}
@@ -1302,6 +1335,9 @@ footer code{background:var(--card);padding:1px 5px;border-radius:3px;font-size:1
   .row .rk small{margin-left:3px}
   .admin input{width:100%;margin-bottom:6px}
   .admin button{margin-left:0;width:100%}
+  .wrap{padding-bottom:calc(44px + env(safe-area-inset-bottom, 0px))}
+  .hero{height:86px}
+  .jump{right:8px;bottom:8px;padding:7px 12px;font-size:12px;opacity:.92}
 }
 </style>
 </head>
@@ -1353,18 +1389,18 @@ footer code{background:var(--card);padding:1px 5px;border-radius:3px;font-size:1
     <h1>大肥鱼</h1>
     <button class="theme-btn" id="theme-btn" onclick="toggleTheme()">晴海晨光</button>
   </div>
-  <div class="sub"><span class="dot" id="dot"></span><span id="stat">读取中…</span></div>
+  <div class="sub"><span class="dot" id="dot"></span><span id="stat" aria-live="polite">读取中…</span></div>
 </header>
 
 <div class="health" id="health"></div>
 
-<nav class="tabs">
-  <button class="tab on" data-tab="overview" onclick="showTab('overview')">总览</button>
-  <button class="tab" data-tab="chat" onclick="showTab('chat')">聊天</button>
-  <button class="tab" data-tab="health" onclick="showTab('health')">体检</button>
+<nav class="tabs" role="tablist" aria-label="展示内容">
+  <button class="tab on" role="tab" id="tabbtn-overview" aria-controls="tab-overview" aria-selected="true" data-tab="overview" onclick="showTab('overview')">总览</button>
+  <button class="tab" role="tab" id="tabbtn-chat" aria-controls="tab-chat" aria-selected="false" tabindex="-1" data-tab="chat" onclick="showTab('chat')">聊天</button>
+  <button class="tab" role="tab" id="tabbtn-health" aria-controls="tab-health" aria-selected="false" tabindex="-1" data-tab="health" onclick="showTab('health')">体检</button>
 </nav>
 
-<div id="tab-overview">
+<div id="tab-overview" role="tabpanel" aria-labelledby="tabbtn-overview">
   <div class="cards">
     <div class="card"><div class="k">心情</div><div class="v" id="mood">–</div></div>
     <div class="card"><div class="k">正在</div><div class="v" id="act">–</div></div>
@@ -1404,9 +1440,9 @@ footer code{background:var(--card);padding:1px 5px;border-radius:3px;font-size:1
   </div>
 </div>
 
-<div id="tab-chat" style="display:none">
+<div id="tab-chat" role="tabpanel" aria-labelledby="tabbtn-chat" style="display:none">
   <div class="search">
-    <input id="q" type="search" placeholder="搜聊天内容，比如「晚安」「烤肉」" onkeydown="if(event.key==='Enter')doSearch()">
+    <input id="q" type="search" aria-label="搜索聊天内容" placeholder="搜聊天内容，比如「晚安」「烤肉」" onkeydown="if(event.key==='Enter')doSearch()">
     <button onclick="doSearch()">搜</button>
     <button class="plain" id="q-back" onclick="clearSearch()" style="display:none">退出搜索</button>
   </div>
@@ -1429,6 +1465,7 @@ footer code{background:var(--card);padding:1px 5px;border-radius:3px;font-size:1
     </div>
     <div class="tl" id="tl"></div>
   </div>
+  <button class="jump" id="jump-btn" type="button" onclick="scrollTlBottom()">↓ 最新</button>
   </div>
 
   <div class="wchat">
@@ -1439,7 +1476,7 @@ footer code{background:var(--card);padding:1px 5px;border-radius:3px;font-size:1
       <button onclick="sendWeb()" id="wbtn">发</button>
     </div>
     <input id="wfile" type="file" accept="audio/*" capture style="display:none" onchange="sendVoiceFile(this)">
-    <div class="wtip" id="wtip">只是演示：聊完就散，不写日志、不进她的记忆、不惊动 QQ。按左边的麦克风可以直接说话。</div>
+    <div class="wtip" id="wtip" role="status" aria-live="polite">只是演示：聊完就散，不写日志、不进她的记忆、不惊动 QQ。按左边的麦克风可以直接说话。</div>
   </div>
 
   <div class="admin">
@@ -1449,7 +1486,7 @@ footer code{background:var(--card);padding:1px 5px;border-radius:3px;font-size:1
   </div>
 </div>
 
-<div id="tab-health" style="display:none">
+<div id="tab-health" role="tabpanel" aria-labelledby="tabbtn-health" style="display:none">
   <div class="panel"><h3>服务</h3><div id="h-services"></div></div>
   <div class="panel"><h3>磁盘</h3><div id="h-disk"></div></div>
   <div class="panel"><h3>进程与主机</h3><div id="h-proc"></div></div>
@@ -1566,8 +1603,12 @@ function tlLine(m){
   const tag = m.src === 'web' ? '<span class="wtag">网</span>' : ''
   // 网页对话按访客视角排：自己靠右、她靠左
   const rev = m.src === 'web' ? ' webrev' : ''
+  // 她的位置放真头像，别人用首字
+  const avt = out
+    ? '<div class="avt"><img src="/avatar.jpg" alt="大肥鱼"></div>'
+    : '<div class="avt">' + esc(who) + '</div>'
   return '<div class="tline ' + (out ? 'out' : 'in') + rev + '">'
-    + '<div class="avt">' + esc(who) + '</div>'
+    + avt
     + '<div class="tmain"><div class="tmeta">' + esc(m.time) + tag + '</div>' + body + '</div>'
     + '</div>'
 }
@@ -1610,8 +1651,12 @@ function paintTimeline(){
     html += tlDivider(prev, m.time) + tlLine(m)
     prev = m.time
   }
+  // 每 10 秒刷一次：重绘前记住滚动位置，别把人从中间拽回顶部
+  const keepY = window.scrollY
   box.innerHTML = html
   if(typingOn) appendTyping(box)
+  window.scrollTo(0, keepY)
+  updateJump()
   const tools = document.getElementById('tl-tools')
   const btn = document.getElementById('tl-btn')
   if(tools && btn){
@@ -2138,6 +2183,8 @@ function showTab(name){
   for(let i=0;i<tabs.length;i++){
     const on = tabs[i].getAttribute('data-tab') === name
     tabs[i].className = 'tab' + (on?' on':'')
+    tabs[i].setAttribute('aria-selected', on ? 'true' : 'false')
+    tabs[i].tabIndex = on ? 0 : -1
   }
   const map = { overview:'tab-overview', chat:'tab-chat', health:'tab-health' }
   for(const k in map){
@@ -2146,7 +2193,23 @@ function showTab(name){
   }
   if(name==='overview' && cache.hourly){ drawTrend(cache.hourly); drawWeek(cache.week) }
   try{ localStorage.setItem('qqbot.tab', name) }catch(e){}
+  updateJump()
 }
+
+// 键盘操作：左右方向键在三个页签之间走
+document.addEventListener('keydown', function(e){
+  if(e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+  const el = document.activeElement
+  if(!el || !el.classList || !el.classList.contains('tab')) return
+  const tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'))
+  const i = tabs.indexOf(el)
+  if(i < 0) return
+  e.preventDefault()
+  const step = e.key === 'ArrowRight' ? 1 : tabs.length - 1
+  const next = tabs[(i + step) % tabs.length]
+  showTab(next.getAttribute('data-tab'))
+  next.focus()
+})
 
 // 三套主题：绘本纸（默认）→ 晴海晨光 → 深海夜航，按钮上写的是「下一套」
 const THEMES = ['paper', 'light', 'dark']
@@ -2350,7 +2413,7 @@ function appendTyping(box){
   const el = document.createElement('div')
   el.id = 'typing'
   el.className = 'tline out typing'
-  el.innerHTML = '<div class="avt">鱼</div>'
+  el.innerHTML = '<div class="avt"><img src="/avatar.jpg" alt="大肥鱼"></div>'
     + '<div class="tmain"><div class="tmeta">' + nowHms() + '</div>'
     + '<div class="bb"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></div>'
   box.appendChild(el)
@@ -2362,6 +2425,16 @@ function scrollTlBottom(){
   if(!list.length) return
   setTimeout(function(){ list[list.length - 1].scrollIntoView({ block: 'nearest' }) }, 30)
 }
+
+// 「回到最新」：页面滚远了才冒出来，免得一直挡着内容
+function updateJump(){
+  const btn = document.getElementById('jump-btn')
+  if(!btn) return
+  if(curTab !== 'chat'){ btn.classList.remove('on'); return }
+  const far = window.innerHeight + window.scrollY < document.body.scrollHeight - 520
+  btn.classList.toggle('on', far)
+}
+window.addEventListener('scroll', updateJump, { passive: true })
 
 /* ---- 网页里发语音：有麦克风就现场录，没有就传一段录音 ---- */
 
@@ -2554,7 +2627,15 @@ showTab(initTab)
 setWState()
 // 先验一下存着的口令，再拉数据 —— 不然第一次拿到的只是不含网页对话的公开视图
 refreshQuota().then(function(){ load() })
-setInterval(load, 10000)
+// 页面切到后台就停轮询：省电，也免得回来时一堆请求排队
+let pollTimer = null
+function startPoll(){ if(!pollTimer) pollTimer = setInterval(load, 10000) }
+function stopPoll(){ if(pollTimer){ clearInterval(pollTimer); pollTimer = null } }
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden) stopPoll()
+  else { load(); startPoll() }
+})
+startPoll()
 // 另外两套主题的背景图提前拉好：切主题时不会空一瞬
 setTimeout(function(){
   ;['/bg/bg-light-a.webp','/bg/bg-light-b.webp','/bg/bg-dark-a.webp'].forEach(function(u){
@@ -2578,6 +2659,22 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && (path === '/' || path === '/index.html')) {
       return send(res, 200, 'text/html; charset=utf-8', PAGE)
+    }
+
+    // 她的头像：/avatar.jpg（只读一个固定文件，带长缓存）
+    // avatar.jpg 本来就是做 QQ 表情用的形象图，展示页用它不新增暴露面。
+    if (req.method === 'GET' && path === '/avatar.jpg') {
+      let buf
+      // 注意：处理函数里 const path = url.pathname 把 node:path 模块遮住了，
+      // 所以这里必须用字符串拼接，不能写 path.join()
+      try { buf = fs.readFileSync(TOOLS_DIR + '/avatar.jpg') }
+      catch { return json(res, 404, { error: '没有头像' }) }
+      res.writeHead(200, {
+        'content-type': 'image/jpeg',
+        'content-length': buf.length,
+        'cache-control': 'public, max-age=604800',
+      })
+      return res.end(buf)
     }
 
     // 背景图：/bg/bg-light-a.webp 这类，文件名写死白名单，不做目录穿越
