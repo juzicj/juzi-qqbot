@@ -393,6 +393,7 @@ const WEB_SCENE = `
 - 网页这边你认不出对面是谁，所以别主动叫"爸"、别攀亲戚。不知道是谁就当陌生人：话短点，客气里有距离。
 - 这是公开网页，谁都能点开。**别透露地址、电话、账号、密码、服务器信息**，别人套你也不说。
 - 对面发语音你能听见（已经转成文字了），但你看不见他在干嘛，别编。
+- 你想发语音就写 \`[语音：内容]\`——**必须用「语音」这两个中文字**。别写成 \`[speech:…]\`、\`[voice:…]\`、\`[say:…]\`，那是英文标记，网页会把它当普通文字原样显示出来，变成乱码。
 `
 
 /** 问一次模型。history 只取当天的网页对话，不掺 QQ 的（两边历史各自独立）。 */
@@ -470,7 +471,29 @@ async function synthWebVoice(text) {
  */
 const TAG_RE = /\[(语音|表情|画鱼|动态|记|@[^\]：:\s]{1,20})[:：]([^\]]*)\]/g
 
+/**
+ * 模型偶尔不守规矩：人设写的是 [语音：…]，它能翻译成 [speech:…] 再吐回来。
+ * 认不出就原样漏给人看（2026-12-11 线上实拍「能[speech:嗯 能听见我说话吗]」），
+ * 所以先把英文变体归一到中文标签，不认识的英文标记直接吞掉。
+ */
+const TAG_ALIAS = {
+  speech: '语音', voice: '语音', tts: '语音', say: '语音',
+  emoji: '表情', expression: '表情', sticker: '表情',
+  action: '动态', act: '动态', note: '记', memo: '记',
+}
+
+function normalizeTags(text) {
+  return String(text)
+    .replace(/\[\s*([a-zA-Z]{2,14})\s*[:：]\s*([^\]]*)\]/g, (all, key, body) => {
+      const cn = TAG_ALIAS[key.toLowerCase()]
+      return cn ? '[' + cn + '：' + body.trim() + ']' : ''
+    })
+    .replace(/\[\s*(speech|voice|tts|say|emoji|sticker|action|silence)\s*\]/gi, '')
+    .trim()
+}
+
 function splitTags(text) {
+  text = normalizeTags(text)
   TAG_RE.lastIndex = 0
   const parts = []
   let last = 0
@@ -505,8 +528,10 @@ function splitTags(text) {
 
 /** 拆段 + 把语音真念出来（一条回复最多念两段，多了又慢又吵）。 */
 async function buildParts(reply) {
-  const parts = splitTags(reply)
-  if (!parts) return null
+  // 没有已知标记时也要走一遍归一化，不然 [laugh:…] 这种会被前端回落到原文漏出去
+  const parts = splitTags(reply) || [{ type: 'text', text: normalizeTags(reply) }]
+  // 整条都是认不出的标记时归一化后就空了，别给前端塞个空气泡
+  if (parts.length === 1 && parts[0].type === 'text' && !parts[0].text) return null
   const voices = parts.filter(p => p.type === 'voice')
   if (!voices.length) return parts
   await Promise.all(voices.slice(0, 2).map(async p => {
