@@ -1095,9 +1095,7 @@ body::after{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;p
   background:repeating-linear-gradient(102deg,rgba(120,100,70,.03) 0 1px,transparent 1px 7px)}
 .hc{position:absolute;bottom:0;z-index:2;pointer-events:none;width:auto;height:auto;object-fit:contain;
   filter:drop-shadow(0 3px 5px rgba(45,39,32,.22))}
-.hc-long{right:5%;height:154px}
-.hc-simple{right:18%;height:120px}
-.hc-chibi{right:31%;height:96px;z-index:3}
+.hc-chibi{right:7%;height:172px;z-index:3}
 .hero-cap{position:absolute;left:0;bottom:0;display:flex;align-items:flex-end;gap:10px;padding:10px 14px;z-index:2}
 .tape{position:absolute;left:26px;top:-14px;width:116px;height:30px;z-index:3;transform:rotate(-3.2deg);
   background:var(--tape);box-shadow:0 1px 2px rgba(59,51,42,.12);opacity:.94}
@@ -1152,12 +1150,6 @@ h1{font-family:var(--font-hand);font-size:38px;line-height:1.1;margin:0;font-wei
 .facts dt{font-size:11px;letter-spacing:2px;color:var(--pencil);font-family:var(--font-hand)}
 .facts dd{margin:3px 0 0;font-family:var(--font-hand);font-size:19px;color:var(--ink)}
 .facts dd small{font-size:12px;color:var(--ink2);font-family:var(--font-body)}
-.pasted{position:absolute;right:18px;top:2px;width:104px;margin:0;transform:rotate(1.6deg)}
-.pasted img{display:block;width:100%;height:auto;max-height:118px;object-fit:contain;
-  filter:drop-shadow(0 2px 4px rgba(59,51,42,.22))}
-.ptape{position:absolute;left:50%;top:-9px;width:74px;height:19px;margin-left:-37px;transform:rotate(-4deg);
-  background:var(--tape);opacity:.92;box-shadow:0 1px 2px rgba(59,51,42,.12);z-index:2}
-.pasted figcaption{font-family:var(--font-hand);font-size:11.5px;color:var(--pencil);text-align:center;margin-top:5px}
 .mood-dots{display:inline-flex;gap:3px;margin-left:7px;vertical-align:middle}
 .mood-dots i{width:7px;height:7px;border-radius:50%;background:var(--rule);display:inline-block}
 .mood-dots i.on{background:var(--red)}
@@ -1366,9 +1358,7 @@ input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
   .hero{height:132px}
   .tape{left:14px;width:92px;height:26px;top:-11px}
   .hero-wrap{margin-bottom:20px}
-  .hc-long{right:2%;height:112px}
-  .hc-simple{right:16%;height:88px}
-  .hc-chibi{right:29%;height:70px}
+  .hc-chibi{right:3%;height:108px}
   .stamp{top:8px;right:9px;font-size:11px;padding:1px 7px}
   .pasted{display:none}
   .hero-cap{padding:8px 10px}
@@ -1408,8 +1398,6 @@ input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
       <figcaption class="hero-cap">
         <span class="cap"><span class="cap-t">她的手账 · </span><b id="stamp-day">—</b></span>
       </figcaption>
-      <img class="hc hc-long" src="/photos/dafeiyu-long.webp" alt="大肥鱼">
-      <img class="hc hc-simple" src="/photos/dafeiyu-simple.webp" alt="大肥鱼">
       <img class="hc hc-chibi" src="/photos/dafeiyu-chibi.webp" alt="大肥鱼">
     </figure>
   </div>
@@ -1444,11 +1432,6 @@ input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
         <div><dt>对你</dt><dd id="trust">–</dd></div>
         <div><dt>记着</dt><dd id="mem">–</dd></div>
       </dl>
-      <figure class="pasted">
-        <span class="ptape"></span>
-        <img src="/photos/dafeiyu-detailed.webp" alt="大肥鱼">
-        <figcaption>她今天的样子</figcaption>
-      </figure>
     </section>
 
     <div class="panel">
@@ -2851,7 +2834,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(buf)
     }
 
-    // 页面照片：/photos/hero-notebook.jpg 这类，文件名写死白名单，不做目录穿越
+    // 页面图片：/photos/dafeiyu-chibi.webp 这类，文件名写死白名单，不做目录穿越
     if (req.method === 'GET' && path.startsWith('/photos/')) {
       const pname = path.slice('/photos/'.length)
       if (!/^[a-z0-9-]+\.(jpg|webp|png)$/.test(pname)) return json(res, 400, { error: '没有这张照片' })
