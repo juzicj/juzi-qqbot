@@ -18,6 +18,19 @@
   本地回退：Kaiti SC / KaiTi / STKaiti / 宋体。
   <https://github.com/lxgw/LxgwWenKai>
 
+## 大肥鱼立绘（首页贴纸）
+
+- **Q 版蓝女仆（正面）**：取自 aigengtu.com「本站自有」的 7 套大肥鱼三视图之一
+  （`05-chibi-blue-maid`，作者：梗鲸 / aigengtu.com），该组标注**可免费下载用于个人同人二创**。
+  源设定稿：<https://img.aigengtu.com/refs/05-chibi-blue-maid.png>
+  —— 这里用的是原设定稿里裁出的正面姿势，我去掉了白底背景、只留角色本体。
+
+- 署名链（按该站说明）：原角色「溟月」由画师 **上善无形** 设计（2026-08-02 起以
+  **CC BY-NC-SA 4.0** 开放二创）；女仆装二设由 **ZipZipPipe** 制作（声明**禁止商用**）；
+  Q 版形象沿用社区约定。DeepSeek 官方从未推出任何拟人形象，这些都是社区二创。
+
+- ⚠️ 这套图适合**个人展示**。页面一旦用于商业用途，得重新确认授权（非商用条款 + 相同方式共享）。
+
 ## 品牌标记
 
 - **DeepSeek 官方图标**（鲸鱼）：取自 <https://cdn.deepseek.com/favicon.svg>，存在 tools/logo/deepseek.svg。

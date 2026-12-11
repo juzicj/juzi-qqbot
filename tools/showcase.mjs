@@ -1088,19 +1088,22 @@ body::after{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;p
 .wrap{max-width:880px;margin:0 auto;padding:22px 20px calc(60px + env(safe-area-inset-bottom,0px))}
 
 /* 顶部照片：她写字的那一页 */
-.hero{position:relative;margin:0 0 18px;height:178px;border:1px solid var(--rule);border-radius:3px;
+.hero-wrap{position:relative;margin:0 0 34px}
+.hero{position:relative;margin:0;height:178px;border:1px solid var(--rule);border-radius:3px;
   overflow:hidden;background:var(--paper2);box-shadow:var(--shadow)}
+.hero-friend{position:absolute;right:4px;bottom:-13px;width:120px;z-index:4;pointer-events:none;
+  filter:drop-shadow(0 4px 7px rgba(45,39,32,.32));transform:rotate(2.6deg)}
 .hero img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.82) contrast(.96)}
 .hero::after{content:'';position:absolute;inset:0;
   background:linear-gradient(180deg,rgba(45,39,32,.10) 0%,rgba(45,39,32,0) 38%,rgba(45,39,32,.34) 100%)}
-.hero-cap{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-between;
-  gap:10px;padding:10px 14px;z-index:2}
+.hero-cap{position:absolute;left:0;bottom:0;display:flex;align-items:flex-end;gap:10px;padding:10px 14px;z-index:2}
 .tape{position:absolute;left:26px;top:-14px;width:116px;height:30px;z-index:3;transform:rotate(-3.2deg);
   background:var(--tape);box-shadow:0 1px 2px rgba(59,51,42,.12);opacity:.94}
 .hero-cap .cap{color:#fbf5e9;font-size:12.5px;letter-spacing:.6px;text-shadow:0 1px 2px rgba(0,0,0,.3);min-width:0}
 .hero-cap .cap b{font-weight:600}
-.stamp{font-family:var(--font-hand);color:#fbf5e9;font-size:13px;border:1px solid rgba(251,245,233,.75);
-  padding:2px 9px;border-radius:2px;transform:rotate(-2.2deg);text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.stamp{position:absolute;top:13px;right:15px;z-index:3;font-family:var(--font-hand);color:#fbf5e9;font-size:13px;
+  border:1px solid rgba(251,245,233,.75);padding:2px 9px;border-radius:2px;transform:rotate(2.4deg);
+  text-shadow:0 1px 2px rgba(0,0,0,.3)}
 
 /* 页眉 */
 header{margin-bottom:14px}
@@ -1361,6 +1364,9 @@ input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
   h1{font-size:30px;letter-spacing:2px}
   .hero{height:124px}
   .tape{left:14px;width:92px;height:26px;top:-11px}
+  .hero-wrap{margin-bottom:24px}
+  .hero-friend{width:76px;bottom:-6px;right:3px}
+  .stamp{top:8px;right:9px;font-size:11px;padding:1px 7px}
   .hero-cap{padding:8px 10px}
   .hero-cap .cap-t{display:none}
   .hero-cap .cap{font-size:11px}
@@ -1391,14 +1397,17 @@ input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
 <body data-theme="paper">
 <div class="wrap">
 
-  <figure class="hero">
-    <span class="tape"></span>
-    <img src="/photos/hero-notebook.jpg" alt="她在笔记本上写字">
-    <figcaption class="hero-cap">
-      <span class="cap"><span class="cap-t">今天也在写东西 · </span><b id="stamp-day">—</b></span>
+  <div class="hero-wrap">
+    <figure class="hero">
+      <span class="tape"></span>
+      <img src="/photos/hero-notebook.jpg" alt="她在笔记本上写字">
       <span class="stamp">大肥鱼手账</span>
-    </figcaption>
-  </figure>
+      <figcaption class="hero-cap">
+        <span class="cap"><span class="cap-t">今天也在写东西 · </span><b id="stamp-day">—</b></span>
+      </figcaption>
+    </figure>
+    <img class="hero-friend" src="/photos/dafeiyu-chibi.webp" alt="大肥鱼">
+  </div>
 
   <header>
     <div class="hd">
@@ -2743,9 +2752,11 @@ window.addEventListener('resize', function(){ if(cache.hourly){ drawTrend(cache.
     var bx = document.getElementById('rl-box')
     var sec = document.getElementById('sketch')
     if(bx && sec){
+      var b = sec.getBoundingClientRect()
+      // 速写区这会儿可能还藏着（在别的页签上），量不到尺寸就先不画
+      if(b.width < 60 || b.height < 40){ return }
       bx.innerHTML = ''
       var r2 = rough.svg(bx)
-      var b = sec.getBoundingClientRect()
       bx.appendChild(r2.rectangle(3, 3, Math.max(20, b.width - 6), Math.max(20, b.height - 6),
         { stroke:'#000000', strokeWidth:0.9, roughness:2.6, bowing:1.1,
           animation: anim ? { duration: 800, delay: 480 } : false }))
@@ -2754,6 +2765,15 @@ window.addEventListener('resize', function(){ if(cache.hourly){ drawTrend(cache.
   draw(true)
   window.addEventListener('resize', function(){ draw(false) })
   if(document.fonts && document.fonts.ready){ document.fonts.ready.then(function(){ draw(false) }) }
+  // 速写区一开始可能是藏着的，切到「今天」再量一次尺寸重画
+  if(typeof window.showTab === 'function'){
+    var origShowTab = window.showTab
+    window.showTab = function(){
+      var r = origShowTab.apply(this, arguments)
+      draw(false)
+      return r
+    }
+  }
 })();
 </script>
 
@@ -2834,14 +2854,15 @@ const server = http.createServer(async (req, res) => {
     // 页面照片：/photos/hero-notebook.jpg 这类，文件名写死白名单，不做目录穿越
     if (req.method === 'GET' && path.startsWith('/photos/')) {
       const pname = path.slice('/photos/'.length)
-      if (!/^[a-z0-9-]+\.jpg$/.test(pname)) return json(res, 400, { error: '没有这张照片' })
+      if (!/^[a-z0-9-]+\.(jpg|webp|png)$/.test(pname)) return json(res, 400, { error: '没有这张照片' })
+      const pmime = pname.endsWith('.webp') ? 'image/webp' : (pname.endsWith('.png') ? 'image/png' : 'image/jpeg')
       let pbuf
       // 注意：处理函数里 const path = url.pathname 遮蔽了 node:path 模块，
       // 这里必须字符串拼接，不能写 path.join()
       try { pbuf = fs.readFileSync(TOOLS_DIR + '/photos/' + pname) }
       catch { return json(res, 404, { error: '没有这张照片' }) }
       res.writeHead(200, {
-        'content-type': 'image/jpeg',
+        'content-type': pmime,
         'content-length': pbuf.length,
         'cache-control': 'public, max-age=86400',
       })
