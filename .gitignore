@@ -100,3 +100,7 @@ tools/showcase.mjs.bak*
 *.bak.pre-*
 她的像素形象-*.png
 演讲备注备份-*.txt
+
+# 本机异地备份（体积大，绝不入库）
+qqbot-offsite-backup/
+*-offsite-backup/

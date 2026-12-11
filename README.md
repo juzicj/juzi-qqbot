@@ -117,6 +117,7 @@ node tools/showcase.mjs
 - 对话接口：`/api/webchat`（文字）、`/api/webvoice`（音频，服务端转码后交云端听写）
 - 网页对话不落盘：上下文、合成语音、额度计数全在进程内存，重启即忘；**展示期默认不限量**（`SHOWCASE_UNLIMITED` 缺省为 1），想恢复限流就设 `SHOWCASE_UNLIMITED=0` 后重启。限流阈值：每分钟 6 句 / 每人每天 30 句 / 全站每天 300 句，语音另算 10 条/人/天（`SHOWCASE_PER_IP_DAY`、`SHOWCASE_VOICE_PER_IP_DAY` 可调）
 - 展示页本身不含公网地址，部署时用 `SHOWCASE_PUBLIC_HOST` 注入；机主 QQ 用 `SHOWCASE_OWNER` 注入，代码里只留占位号 `1000000001`
+- **电脑端要能直接说话，页面必须走 https**：`getUserMedia` 只在 secure context 可用，`http://IP:8080` 下 `navigator.mediaDevices` 是 `undefined`，页面会自动降级成"传一段录音"。没有域名时用 `cloudflared` 临时隧道即可（`qqbot-tunnel.service`，`qqbot-tunnel-url` 取当前地址），细节见 `docs/cloud-server/备份与https-2026-12-11.md`
 
 ## 目录
 
@@ -150,6 +151,7 @@ node tools/showcase.mjs
 - `docs/cloud-server/Linux迁移验收-2026-12-10.md` —— 本机的实测验收、两版 config 差异逐项判定、state 记忆数据核对、运维铁律
 - `docs/cloud-server/运维手册-服务器原件.md` —— 服务/日志/扫码/常用命令速查
 - `docs/cloud-server/交接-2026-12-10-服务器原件.md` —— 迁移全过程
+- `docs/cloud-server/备份与https-2026-12-11.md` —— 三层备份（state + workspace + 本机异地）怎么恢复，以及 https 隧道为什么这么搭、边界在哪
 
 `docs/cloud-server/` 下其余标着 <LEGACY_TX_IP> / `C:\qqbot` 的文件是 Windows Server 时代的历史存档，仅作参考。
 

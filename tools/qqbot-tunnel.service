@@ -1,0 +1,18 @@
+[Unit]
+Description=Cloudflare quick tunnel for qqbot showcase (https)
+Documentation=https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
+After=network-online.target qqbot-showcase.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/cloudflared tunnel --url http://127.0.0.1:8080 --no-autoupdate
+Restart=always
+RestartSec=5
+# 日志不要无限长
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=qqbot-tunnel
+
+[Install]
+WantedBy=multi-user.target

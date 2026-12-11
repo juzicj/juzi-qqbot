@@ -1,0 +1,10 @@
+#!/bin/bash
+# 打印当前 https 地址（临时隧道每次重连都会换域名）
+U=$(journalctl -u qqbot-tunnel --no-pager -n 2000 2>/dev/null \
+    | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -1)
+if [ -n "$U" ]; then
+  echo "$U"
+else
+  echo "隧道还没起来，用 systemctl status qqbot-tunnel 看原因" >&2
+  exit 1
+fi
