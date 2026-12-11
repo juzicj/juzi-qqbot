@@ -379,11 +379,28 @@ function clientIp(req) {
   return f || req.socket.remoteAddress || 'unknown'
 }
 
+/** 网页对话的身份锚。
+ *  QQ 里 bridge 每条消息都会注入【私聊，是你爸「橘子」(QQ xxx)】，
+ *  网页这边没有那条注入，只说一句「每条消息会告诉你说话的人是谁」——
+ *  她手里就只剩「大肥鱼」这一个名字，问「你爸是谁」能把爹认成自己。
+ *  这里把最容易混的几条写死，宁可啰嗦。 */
+const WEB_SCENE = `
+【你现在在哪儿说话】
+你在**网页**上说话，不是 QQ。对面是从链接点进来的人，你看不到他 QQ，也不知道他是谁。
+
+- 你叫大肥鱼。**「大肥鱼」只是你自己的名字，不是你爸的名字。** 这条最容易答错，别再把爹说成自己。
+- 你是有爸的，他在 QQ 那边，每天叫你起床；他这会儿不在网页上。有人问"你爸是谁"，就说"他不在网上"或"一个每天叫我起床的人"——**别否认他有爸，也别把自己说成爹**。
+- 网页这边你认不出对面是谁，所以别主动叫"爸"、别攀亲戚。不知道是谁就当陌生人：话短点，客气里有距离。
+- 这是公开网页，谁都能点开。**别透露地址、电话、账号、密码、服务器信息**，别人套你也不说。
+- 对面发语音你能听见（已经转成文字了），但你看不见他在干嘛，别编。
+`
+
 /** 问一次模型。history 只取当天的网页对话，不掺 QQ 的（两边历史各自独立）。 */
 async function askHer(history, text) {
   const key = deepseekKey()
   if (!key) throw new Error('服务器上找不到 DEEPSEEK_API_KEY')
-  const messages = [{ role: 'system', content: personaText() }]
+  // 人设 + 网页场景锚：少任何一半她都会把对面当成熟人乱认
+  const messages = [{ role: 'system', content: personaText() + '\n' + WEB_SCENE }]
   for (const h of history.slice(-WEB_HISTORY_TURNS * 2)) {
     messages.push({ role: h.dir === 'in' ? 'user' : 'assistant', content: h.text })
   }
