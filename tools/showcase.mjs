@@ -1041,467 +1041,464 @@ const PAGE_RAW = `<!DOCTYPE html>
 <meta property="og:description" content="有情绪、有记忆的 QQ 人格机器人 · 只读展示">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b4563c'/%3E%3Cpath d='M7 12c4-4 14-4 18 0-1 8-4 11-9 11s-8-3-9-11z' fill='%23fbf7ec'/%3E%3Ccircle cx='13' cy='16' r='1.7' fill='%232e2a24'/%3E%3Ccircle cx='19' cy='16' r='1.7' fill='%232e2a24'/%3E%3C/svg%3E">
 <title>大肥鱼 · 现在在干什么</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/lxgwwenkai-regular.css">
 <style>
 *{box-sizing:border-box}
-/* 双主题：默认「深海夜航」（暗），body[data-theme=light] 是「晴海晨光」 */
+/* —— 手账质感：纸、墨、砖红、橄榄绿、胶带、手写体 —— */
 :root{
-  --bg:#1d1611;--fg:#f1e8db;--muted:#b4a390;--dim:#8e7d6b;--line:#4b3a2b;
-  --font-display:"KaiTi","STKaiti","Kaiti SC","楷体","Songti SC","STSong","SimSun",serif;
+  --paper:#f5efe1; --paper2:#fffdf6; --slip:#fffdf8; --tape:rgba(236,224,196,.92);
+  --ink:#3b332a; --ink2:#6a5f50; --pencil:#a3967f;
+  --rule:#ddd1ba; --rule2:#ebe2cf;
+  --red:#b4563c; --red-hi:#c4684d; --olive:#5c7c4f; --gold:#bd8a2f; --amber:#d9973f; --blue:#5b7f9e;
+  --shadow:0 1px 0 rgba(59,51,42,.07);
+  --rl-box:rgba(59,51,42,.34);
+  --font-hand:"LXGW WenKai","霞鹜文楷","Kaiti SC",KaiTi,STKaiti,"Songti SC",STSong,SimSun,serif;
   --font-body:"Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif;
-  --card:#2a211a;--card2:#342820;--accent:#e8a44f;--green:#7fa86a;--red:#d9563f;
-  --orange:#e8913f;--warn:#d8a03a;--band:#241c15;--dotoff:#4a3b2e;--grid:#3d3125;
-  --notebg:#1a1712;--noteline:#7a5a2b;--notefg:#e8d5b5;--btn:#b4563c;--btnhover:#c4684d;
-  /* 暖色背景图：三套主题各一张，上面再压一层同色遮罩，保证正文对比度 */
-  --bgimg:url(/bg/bg-dark-a.webp);--bgveil:rgba(18,14,10,.50);
-  --hero-sky:#243040;--hero-hill:#31443a;--hero-ground:#2b2620;--hero-brick:#8c4a37;--hero-brick2:#a25c44;
-  --hero-paper:#d9cdb4;--hero-roof:#3f5c3a;--hero-tree:#2f4a31;--hero-tree2:#3d5c3c;--hero-trunk:#4a3729;
 }
 body[data-theme="light"]{
-  --bg:#f7f2e9;--fg:#2b241c;--muted:#6b6152;--dim:#8a7d69;--line:#e3d8c6;
-  --card:#fffdf7;--card2:#f7ecdb;--accent:#b4563c;--green:#5c7c4f;--red:#bf3a2b;
-  --orange:#c2610b;--warn:#a9600a;--band:#f1e8d5;--dotoff:#e0d5c2;--grid:#e6dcc9;
-  --notebg:#fffaf0;--noteline:#e3bf85;--notefg:#7a5620;--btn:#b4563c;--btnhover:#9d4630;
-  --bgimg:url(/bg/bg-light-a.webp);--bgveil:rgba(247,242,233,.62);
-  --hero-sky:#d9e8ea;--hero-hill:#a9bf88;--hero-ground:#efe5c9;--hero-brick:#b4563c;--hero-brick2:#c4684d;
-  --hero-paper:#fbf7ec;--hero-roof:#5c7c4f;--hero-tree:#4e6e45;--hero-tree2:#6e8f5e;--hero-trunk:#8a6642;
+  --paper:#fbf7ec; --paper2:#fffefb; --slip:#ffffff; --tape:rgba(240,232,211,.92);
+  --ink:#2d2720; --ink2:#6b6152; --pencil:#9b8f7c;
+  --rule:#e7ddc8; --rule2:#f1e9da;
+  --red:#b4563c; --red-hi:#9d4630; --olive:#5c7c4f; --gold:#a9701a; --amber:#c2610b; --blue:#4c6f8c;
+  --shadow:0 1px 0 rgba(45,39,32,.06);
+  --rl-box:rgba(45,39,32,.3);
 }
+body[data-theme="dark"]{
+  --paper:#1b1713; --paper2:#231e18; --slip:#272118; --tape:rgba(58,48,36,.92);
+  --ink:#ece2cf; --ink2:#b3a691; --pencil:#877a66;
+  --rule:#3a3128; --rule2:#2c261e;
+  --red:#d2795e; --red-hi:#e08d70; --olive:#8aae7b; --gold:#d8ac5c; --amber:#e3a557; --blue:#7fa3c2;
+  --shadow:0 1px 0 rgba(0,0,0,.28);
+  --rl-box:rgba(236,226,207,.26);
+}
+body{margin:0;padding:0;color:var(--ink);background:var(--paper);
+  font-family:var(--font-body);font-size:14px;line-height:1.7;
+  transition:color .22s ease,background-color .22s ease}
+/* 纸纹：两层叠加，一层细颗粒一层斜向纤维 */
+body::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-2;pointer-events:none;
+  background-color:var(--paper);
+  background-image:repeating-linear-gradient(102deg,rgba(120,100,70,.028) 0 1px,transparent 1px 7px)}
+body::after{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;pointer-events:none;opacity:.55;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E")}
+.wrap{max-width:880px;margin:0 auto;padding:22px 20px calc(60px + env(safe-area-inset-bottom,0px))}
 
-/* 绘本风：奶油纸底 + 砖红 + 橄榄绿 + 深墨描边（默认主题） */
-body[data-theme="paper"]{
-  --bg:#f5efdf;--fg:#2e2a24;--muted:#5f5647;--dim:#8a7d69;--line:#d8cdb3;
-  --card:#fffdf3;--card2:#fbefd8;--accent:#b4563c;--green:#5c7c4f;--red:#bf3a2b;
-  --orange:#c97b2a;--warn:#a9701a;--band:#f1e8d3;--dotoff:#e2d8c1;--grid:#e3d9c1;
-  --notebg:#fff8e8;--noteline:#e0c48e;--notefg:#7a5620;--btn:#b4563c;--btnhover:#9d4630;
-  --hero-sky:#cbdee4;--hero-hill:#9db37e;--hero-ground:#e8dcc0;--hero-brick:#b4563c;
-  --hero-brick2:#c4684d;--hero-paper:#fbf7ec;--hero-roof:#5c7c4f;--hero-tree:#4e6e45;
-  --hero-tree2:#6e8f5e;--hero-trunk:#8a6642;
-  --bgimg:url(/bg/bg-light-b.webp);--bgveil:rgba(247,241,229,.44);
-}
-body[data-theme="paper"] .card,
-body[data-theme="paper"] .panel,
-body[data-theme="paper"] .health,
-body[data-theme="paper"] .bubble,
-body[data-theme="paper"] .bb,
-body[data-theme="paper"] .stream-tools button{border-color:#2e2a24}
-body[data-theme="paper"] .card,
-body[data-theme="paper"] .panel{border-width:1.5px;border-radius:14px;box-shadow:0 2px 0 rgba(46,42,36,.07)}
-body[data-theme="paper"] .tab.on{border-bottom-width:3px}
-body[data-theme="paper"] .hero{border-color:#2e2a24}
-.hero{display:block;height:112px;margin:0 0 16px;border:1.5px solid var(--line);border-radius:14px;
-  overflow:hidden;box-sizing:border-box;background:var(--bg)}
-.hero svg{display:block;width:100%;height:100%}
-body{margin:0;padding:0;color:var(--fg);
-  font-family:var(--font-body);font-size:14px;line-height:1.6;
-  transition:color .22s ease}
-/* 背景层单独放在固定定位的伪元素里：手机浏览器不认 background-attachment:fixed，
-   但认 position:fixed，这样滚动时背景才真的不动，也不会被整页高度拉变形 */
-body::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;pointer-events:none;
-  background-color:var(--bg);
-  background-image:linear-gradient(var(--bgveil),var(--bgveil)),var(--bgimg);
-  background-size:cover;background-position:center top;background-repeat:no-repeat;
-  transition:background-color .22s ease}
-.wrap{max-width:860px;margin:0 auto;padding:24px 20px calc(56px + env(safe-area-inset-bottom, 0px))}
-header{border-bottom:1px solid var(--line);padding-bottom:15px;margin-bottom:15px}
-.hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
-h1{font-family:var(--font-display);font-size:26px;margin:0;line-height:1.3}
-.theme-btn{background:var(--card);border:1px solid var(--line);color:var(--muted);padding:5px 12px;
-  border-radius:20px;cursor:pointer;font-size:12px;white-space:nowrap;font-family:inherit}
-.theme-btn:hover{color:var(--fg);border-color:var(--accent)}
-.sub{color:var(--muted);font-size:13px;margin-top:6px}
+/* 顶部照片：她写字的那一页 */
+.hero{position:relative;margin:0 0 18px;height:178px;border:1px solid var(--rule);border-radius:3px;
+  overflow:hidden;background:var(--paper2);box-shadow:var(--shadow)}
+.hero img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.82) contrast(.96)}
+.hero::after{content:'';position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(45,39,32,.10) 0%,rgba(45,39,32,0) 38%,rgba(45,39,32,.34) 100%)}
+.hero-cap{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-between;
+  gap:10px;padding:10px 14px;z-index:2}
+.tape{position:absolute;left:26px;top:-14px;width:116px;height:30px;z-index:3;transform:rotate(-3.2deg);
+  background:var(--tape);box-shadow:0 1px 2px rgba(59,51,42,.12);opacity:.94}
+.hero-cap .cap{color:#fbf5e9;font-size:12.5px;letter-spacing:.6px;text-shadow:0 1px 2px rgba(0,0,0,.3);min-width:0}
+.hero-cap .cap b{font-weight:600}
+.stamp{font-family:var(--font-hand);color:#fbf5e9;font-size:13px;border:1px solid rgba(251,245,233,.75);
+  padding:2px 9px;border-radius:2px;transform:rotate(-2.2deg);text-shadow:0 1px 2px rgba(0,0,0,.3)}
+
+/* 页眉 */
+header{margin-bottom:14px}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
+h1{font-family:var(--font-hand);font-size:38px;line-height:1.1;margin:0;font-weight:600;letter-spacing:3px}
+.title{width:max-content;max-width:100%}
+.rl{display:block;width:100%;height:16px;margin:-4px 0 2px}
+.rl-box{position:absolute;inset:-6px -8px;width:calc(100% + 16px);height:calc(100% + 12px);pointer-events:none;z-index:0}
+#rl-title path{stroke:var(--red)}
+#rl-box path{stroke:var(--rl-box);fill:none}
+.theme-btn{background:var(--paper2);border:1px solid var(--rule);color:var(--ink2);padding:5px 12px;
+  border-radius:2px;cursor:pointer;font-size:12px;white-space:nowrap;font-family:var(--font-hand);letter-spacing:1px;
+  transform:rotate(-1deg)}
+.theme-btn:hover{color:var(--red);border-color:var(--red)}
+.sub{color:var(--ink2);font-size:13px;margin-top:8px;font-family:var(--font-hand);letter-spacing:.5px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;background:var(--red)}
-.dot.on{background:var(--green)}.dot.off{background:var(--red)}
-/* 顶部标签分栏 */
-.tabs{display:flex;gap:2px;margin:0 0 18px;border-bottom:1px solid var(--line)}
-.tab{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);
-  padding:9px 15px;cursor:pointer;font-size:14px;font-family:inherit;margin-bottom:-1px}
-.tab:hover{color:var(--fg)}
-.tab.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
-.card .k{color:var(--muted);font-size:11px;letter-spacing:1px;margin-bottom:5px}
-.card .v{font-size:17px}
-.card .v small{font-size:12px;color:var(--muted);font-weight:400}
-h2{font-family:var(--font-display);font-size:18px;font-weight:500;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
-h2 .n{color:var(--muted);font-size:12px;font-weight:400;margin-left:6px}
-/* 面板 */
-.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px 16px;margin-bottom:16px}
-.panel h3{margin:0 0 10px;font-size:12px;font-weight:500;color:var(--muted);letter-spacing:1px}
-.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-bottom:6px}
-.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
-#trend{width:100%;height:120px;display:block}
-.trend-tip{font-size:12px;color:var(--dim);margin-top:6px}
-.msg{display:flex;gap:10px;margin-bottom:12px;align-items:flex-start}
-.who{flex:0 0 96px;color:var(--muted);font-size:12px;text-align:right;padding-top:1px}
-.who .t{display:block;color:var(--dim);font-size:11px}
-.bubble{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 13px;max-width:100%;word-break:break-word}
-.msg.her .bubble{background:var(--card2);border-color:var(--line)}
-.msg.her .who{color:var(--accent)}
-.her .bubble:before{content:"大肥鱼";display:block;font-size:10px;color:var(--accent);margin-bottom:3px;letter-spacing:1px}
-.sec{margin-bottom:24px}
+.dot.on{background:var(--olive)}.dot.off{background:var(--red)}
+.health{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 16px;padding:8px 12px;
+  background:var(--paper2);border:1px dashed var(--rule);border-radius:2px;font-size:12px;color:var(--ink2)}
+.health .item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.health .led{width:7px;height:7px;border-radius:50%;background:var(--red)}
+.health .led.ok{background:var(--olive)}
+.health .name{color:var(--ink2)}
+.health .sep{width:1px;height:12px;background:var(--rule)}
+.health .disk{color:var(--ink2)}
+.health .disk b{color:var(--ink);font-weight:600}
+.health .disk.warn b{color:var(--amber)}
 
-/* 对话时间线（2026-12-11）：左右气泡，像聊天窗口 */
+/* 页签：像手账上的索引标签 */
+.tabs{display:flex;gap:0;margin:0 0 20px;border-bottom:1px solid var(--rule)}
+.tab{background:none;border:none;border-bottom:2px solid transparent;color:var(--ink2);
+  padding:8px 16px 6px;cursor:pointer;font-size:15px;font-family:var(--font-hand);letter-spacing:2px;margin-bottom:-1px}
+.tab:hover{color:var(--ink)}
+.tab.on{color:var(--red);border-bottom-color:var(--red)}
+
+/* 今日速写：一页手账的主体 */
+.sketch{position:relative;margin:0 0 20px;padding:20px 22px 18px;background:var(--paper2);
+  border:1px solid var(--rule);border-radius:2px;box-shadow:var(--shadow)}
+.sketch-label{font-family:var(--font-hand);font-size:12px;letter-spacing:4px;color:var(--pencil);margin-bottom:8px}
+.sketch-big{font-family:var(--font-hand);font-size:26px;line-height:1.5;margin:0;color:var(--ink)}
+.sketch-big small{font-size:14px;color:var(--ink2);font-family:var(--font-body)}
+.facts{display:flex;flex-wrap:wrap;gap:0;margin:16px 0 0;padding-top:14px;border-top:1px dashed var(--rule)}
+.facts>div{flex:1 1 0;min-width:110px;padding:0 16px;border-left:1px dashed var(--rule)}
+.facts>div:first-child{padding-left:0;border-left:none}
+.facts dt{font-size:11px;letter-spacing:2px;color:var(--pencil);font-family:var(--font-hand)}
+.facts dd{margin:3px 0 0;font-family:var(--font-hand);font-size:19px;color:var(--ink)}
+.facts dd small{font-size:12px;color:var(--ink2);font-family:var(--font-body)}
+.mood-dots{display:inline-flex;gap:3px;margin-left:7px;vertical-align:middle}
+.mood-dots i{width:7px;height:7px;border-radius:50%;background:var(--rule);display:inline-block}
+.mood-dots i.on{background:var(--red)}
+.mood-dots i.on.hot{background:var(--amber)}
+
+/* 纸片面板 */
+.panel{position:relative;background:var(--paper2);border:1px solid var(--rule);border-radius:2px;
+  padding:15px 18px 16px;margin-bottom:18px;box-shadow:var(--shadow)}
+.panel h3{margin:0 0 10px;font-size:13px;font-weight:500;color:var(--ink2);letter-spacing:3px;font-family:var(--font-hand)}
+.panel h3::before{content:'';display:inline-block;width:14px;height:1px;background:var(--red);
+  vertical-align:middle;margin-right:8px}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--ink2);margin-bottom:8px}
+.legend i{display:inline-block;width:16px;height:2px;border-radius:2px;vertical-align:middle;margin-right:6px}
+#trend{width:100%;height:130px;display:block}
+#week{width:100%;height:140px;display:block}
+.trend-tip{font-size:12px;color:var(--pencil);margin-top:8px;font-family:var(--font-hand)}
+
+/* 口头禅：一张张小纸条 */
+.cloud{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 4px}
+.cloud span{background:var(--slip);border:1px solid var(--rule);color:var(--red);padding:2px 9px;border-radius:2px;
+  font-family:var(--font-hand);font-size:15px;line-height:1.6;transform:rotate(-.6deg)}
+.cloud span:nth-child(2n){transform:rotate(.7deg);color:var(--ink2)}
+.cloud span.big{font-weight:600;color:var(--amber);font-size:17px}
+
+/* 想说没说的：便签 */
+.sec{margin-bottom:24px}
+h2{font-family:var(--font-hand);font-size:20px;font-weight:600;margin:0 0 12px;letter-spacing:2px;
+  display:flex;align-items:baseline;gap:10px}
+h2 .n{color:var(--pencil);font-size:12px;font-weight:400;font-family:var(--font-body)}
+.note{background:var(--slip);border:1px solid var(--rule);border-left:3px solid var(--gold);
+  border-radius:2px;padding:12px 15px;margin-bottom:10px;color:var(--ink);font-size:13.5px;
+  font-family:var(--font-hand);line-height:1.8;position:relative}
+.note::before{content:'';position:absolute;left:44%;top:-9px;width:64px;height:18px;transform:rotate(-2deg);
+  background:var(--tape);opacity:.85;box-shadow:0 1px 2px rgba(59,51,42,.1)}
+.empty{color:var(--pencil);font-size:13.5px;padding:14px 0;font-family:var(--font-hand)}
+
+/* 聊天：日记条目 */
+.days-wrap{margin-bottom:16px}
+.days-tip{color:var(--pencil);font-size:12.5px;margin-bottom:8px;font-family:var(--font-hand)}
+.days{display:flex;gap:7px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.days{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%)}
+.day{flex:0 0 auto;background:var(--paper2);border:1px solid var(--rule);color:var(--ink2);
+  padding:4px 10px;border-radius:2px;font-size:12.5px;cursor:pointer;white-space:nowrap;line-height:1.6;
+  font-family:var(--font-hand);letter-spacing:.5px}
+.day:hover{color:var(--ink);border-color:var(--ink2)}
+.day.on{background:var(--red);border-color:var(--red);color:#fff8ee}
+.day .n{opacity:.65;font-size:11px;margin-left:4px}
+.day.gz{border-style:dashed}
+.search{display:flex;gap:8px;margin-bottom:16px}
+.search input{flex:1;min-width:0;background:var(--paper2);border:1px solid var(--rule);color:var(--ink);
+  padding:9px 13px;border-radius:2px;font-size:13.5px;outline:none;font-family:var(--font-hand)}
+.search input:focus{border-color:var(--red)}
+.search button{background:var(--red);border:none;color:#fff8ee;padding:9px 16px;border-radius:2px;cursor:pointer;
+  font-size:13px;font-family:var(--font-hand);letter-spacing:1px}
+.search button:hover{background:var(--red-hi)}
+.search button.plain{background:none;border:1px solid var(--rule);color:var(--ink2)}
+.search button.plain:hover{color:var(--ink);border-color:var(--ink2);background:none}
+.hit{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed var(--rule);font-size:13px;line-height:1.7;cursor:pointer}
+.hit:hover .tx{color:var(--red)}
+.hit .bd .who.her{color:var(--red)}
+.hit:last-child{border-bottom:none}
+.hit .hd{flex:0 0 92px;color:var(--pencil);font-size:11.5px;text-align:right;padding-top:2px;font-family:var(--font-hand)}
+.hit .hd b{display:block;color:var(--ink2);font-weight:500;font-size:11.5px}
+.hit .bd{flex:1;min-width:0}
+.hit .bd .who{color:var(--ink2);font-size:11.5px;margin-right:5px}
+.hit .bd .tx{word-break:break-word}
+mark{background:var(--red);color:#fff8ee;border-radius:2px;padding:0 2px}
 .tl{padding-top:2px}
-.tline{display:flex;gap:9px;margin-bottom:13px;align-items:flex-start}
+.tline{display:flex;gap:11px;margin-bottom:15px;align-items:flex-start}
 .tline.out{flex-direction:row-reverse}
-/* 网页访客视角：自己靠右、她靠左（跟 QQ 记录视角相反），加 webrev 翻转 */
 .tline.webrev{flex-direction:row-reverse}
 .tline.out.webrev{flex-direction:row}
 .tline.webrev .tmain{text-align:right}
 .tline.out.webrev .tmain{text-align:left}
 .tline.webrev .pstack{align-items:flex-end}
 .tline.out.webrev .pstack{align-items:flex-start}
-.avt{flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:var(--card2);color:var(--muted);
-  display:flex;align-items:center;justify-content:center;font-size:11px;border:1px solid var(--line);overflow:hidden}
-.tline.out .avt{background:var(--accent);color:#fff;border-color:var(--accent)}
-.tmain{max-width:min(calc(100% - 48px),620px);min-width:0}
+.avt{flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:var(--paper2);color:var(--ink2);
+  display:flex;align-items:center;justify-content:center;font-size:12px;border:1px solid var(--rule);overflow:hidden;
+  font-family:var(--font-hand)}
+.avt img{width:100%;height:100%;object-fit:cover;display:block}
+.tmain{max-width:min(calc(100% - 46px),560px);min-width:0}
 .tline.out .tmain{text-align:right}
-.tmeta{font-size:11px;color:var(--dim);margin-bottom:3px}
-.bb{display:inline-block;text-align:left;background:var(--card);border:1px solid var(--line);
-  border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.6;word-break:break-word;max-width:100%;
-  white-space:pre-wrap}
-/* 一条回复里既有文字又有语音时，纵向排开 */
-.pstack{display:flex;flex-direction:column;gap:5px;align-items:flex-start;max-width:100%}
+.tmeta{font-size:12px;color:var(--pencil);margin-bottom:4px;font-family:var(--font-hand);letter-spacing:.6px}
+.bb{display:inline-block;text-align:left;background:var(--slip);border:1px solid var(--rule);
+  border-radius:2px 13px 2px 13px;padding:10px 14px;font-size:13.5px;line-height:1.75;word-break:break-word;
+  max-width:100%;white-space:pre-wrap;box-shadow:var(--shadow)}
+.pstack{display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:100%}
 .tline.out .pstack{align-items:flex-end}
-.actline{font-size:11.5px;color:var(--dim);line-height:1.5;padding:1px 2px}
-.tline.out .bb{background:var(--card2)}
-.bb.media{color:var(--muted);font-size:12px;padding:6px 11px}
-.tdiv{text-align:center;color:var(--dim);font-size:11px;margin:8px 0 13px}
-.tdiv span{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:1px 8px}
-.bb.voice{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;vertical-align:top}
-.vplay{width:26px;height:26px;border-radius:50%;border:none;background:var(--accent);color:#fff;
-  font-size:10px;cursor:pointer;flex:0 0 26px;line-height:1;padding:0}
-.vplay:hover{background:var(--btnhover)}
+.tline.out .bb{background:var(--paper2)}
+.actline{font-size:11.5px;color:var(--pencil);line-height:1.6;padding:1px 3px}
+.bb.media{color:var(--ink2);font-size:12.5px;padding:7px 12px}
+.tdiv{text-align:center;color:var(--pencil);font-size:11.5px;margin:10px 0 15px;font-family:var(--font-hand)}
+.tdiv span{background:transparent;border:none;padding:0;letter-spacing:2px}
+.bb.voice{display:inline-flex;align-items:center;gap:8px;padding:8px 13px;vertical-align:top}
+.vplay{width:27px;height:27px;border-radius:50%;border:none;background:var(--red);color:#fff8ee;
+  font-size:10px;cursor:pointer;flex:0 0 27px;line-height:1;padding:0}
+.vplay:hover{background:var(--red-hi)}
 .vplay.mini{width:20px;height:20px;flex:0 0 20px;font-size:9px;vertical-align:-4px}
 .vwave{display:flex;align-items:center;gap:2px;height:16px}
-.vwave i{display:block;width:2px;background:var(--muted);border-radius:1px}
+.vwave i{display:block;width:2px;background:var(--ink2);border-radius:1px}
 .vwave i:nth-child(1){height:6px}.vwave i:nth-child(2){height:12px}.vwave i:nth-child(3){height:9px}
 .vwave i:nth-child(4){height:14px}.vwave i:nth-child(5){height:7px}
-.vlen{font-size:11px;color:var(--muted);white-space:nowrap}
-.vtx{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.5}
+.vlen{font-size:11.5px;color:var(--ink2);white-space:nowrap}
+.vtx{font-size:12.5px;color:var(--ink2);margin-top:5px;line-height:1.6;font-family:var(--font-hand)}
 .tline.out .vtx{text-align:right}
 .bb.dead{opacity:.7}
 .bb.playable{cursor:pointer}
-.bb.playable:hover{border-color:var(--accent)}
+.bb.playable:hover{border-color:var(--red)}
 .vico{font-size:12px}
-.days-wrap{margin-bottom:18px}
-.days-tip{color:var(--dim);font-size:12px;margin-bottom:7px}
-.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
-.days::-webkit-scrollbar{height:5px}
-.days::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
-.day{flex:0 0 auto;background:var(--card);border:1px solid var(--line);color:var(--muted);
-  padding:5px 10px;border-radius:14px;font-size:12px;cursor:pointer;white-space:nowrap;line-height:1.5}
-.day:hover{color:var(--fg);border-color:var(--muted)}
-.day.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-.day .n{opacity:.7;font-size:11px;margin-left:4px}
-.day.on .n{opacity:.9}
-.day.gz{border-style:dashed}
-.search{display:flex;gap:6px;margin-bottom:16px}
-.search input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);color:var(--fg);
-  padding:8px 12px;border-radius:8px;font-size:13px;outline:none}
-.search input:focus{border-color:var(--accent)}
-.search button{background:var(--btn);border:none;color:#fff;padding:8px 14px;border-radius:8px;cursor:pointer;font-size:13px}
-.search button:hover{background:var(--btnhover)}
-.search button.plain{background:none;border:1px solid var(--line);color:var(--muted)}
-.search button.plain:hover{color:var(--fg);border-color:var(--muted);background:none}
-.hit{display:flex;gap:9px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13px;line-height:1.55;cursor:pointer}
-.hit:hover .tx{color:var(--accent)}
-.hit .bd .who.her{color:var(--accent)}
-.hit:last-child{border-bottom:none}
-.hit .hd{flex:0 0 88px;color:var(--dim);font-size:11px;text-align:right;padding-top:2px}
-.hit .hd b{display:block;color:var(--muted);font-weight:500;font-size:11px}
-.hit .bd{flex:1;min-width:0}
-.hit .bd .who{color:var(--muted);font-size:11px;margin-right:5px}
-.hit .bd .tx{word-break:break-word}
-mark{background:var(--accent);color:#fff;border-radius:3px;padding:0 2px}
-.note{background:var(--notebg);border:1px dashed var(--noteline);border-radius:8px;padding:11px 14px;margin-bottom:8px;color:var(--notefg);font-size:13px}
-.empty{color:var(--dim);font-size:13px;padding:14px 0}
-footer{border-top:1px solid var(--line);padding-top:14px;color:var(--dim);font-size:12px;margin-top:22px}
-footer code{background:var(--card);padding:1px 5px;border-radius:3px;font-size:11px}
-.admin{margin-top:14px}
-.admin input{background:var(--card);border:1px solid var(--line);color:var(--fg);padding:7px 11px;border-radius:6px;width:190px;font-size:13px}
-.admin button{background:var(--btn);border:none;color:#fff;padding:7px 13px;border-radius:6px;cursor:pointer;font-size:13px;margin-left:6px}
-.admin button:hover{background:var(--btnhover)}
-.admin .out{margin-top:9px;color:var(--muted);font-size:13px;white-space:pre-wrap}
-/* 网页对话：解锁后是输入条，锁着时只有口令框 */
-.wchat{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
-.whead{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);margin-bottom:10px}
-.wdot{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none}
-.wleft{margin-left:auto;font-size:11.5px;color:var(--dim)}
-.wrow{display:flex;gap:7px}
-.wrow input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);color:var(--fg);
-  padding:10px 13px;border-radius:10px;font-size:13.5px;font-family:inherit}
-.wrow input:focus{outline:none;border-color:var(--accent)}
-.wrow button{background:var(--btn);border:none;color:#fff;padding:10px 18px;border-radius:10px;
-  cursor:pointer;font-size:13px;font-family:inherit;white-space:nowrap;flex:none}
-.wrow button:hover{background:var(--btnhover)}
+.stream-tools{display:flex;justify-content:flex-end;margin:-6px 0 10px}
+.stream-tools button{background:var(--paper2);border:1px solid var(--rule);color:var(--ink2);padding:4px 12px;
+  border-radius:2px;cursor:pointer;font-size:12px;font-family:var(--font-hand)}
+.stream-tools button:hover{color:var(--ink);border-color:var(--red)}
+.stream-more{text-align:center;color:var(--pencil);font-size:12.5px;padding:6px 0 2px;font-family:var(--font-hand)}
+.jump{position:fixed;right:16px;bottom:16px;z-index:40;display:none;background:var(--red);color:#fff8ee;
+  border:none;border-radius:2px;padding:9px 15px;font-size:12.5px;font-family:var(--font-hand);cursor:pointer;
+  box-shadow:0 2px 8px rgba(59,51,42,.22)}
+.jump.on{display:block}
+.jump:hover{background:var(--red-hi)}
+
+/* 网页对话：像在本子上写一行 */
+.wchat{margin-top:22px;border-top:1px dashed var(--rule);padding-top:14px}
+.whead{display:flex;align-items:center;gap:7px;font-size:13.5px;color:var(--ink2);margin-bottom:10px;font-family:var(--font-hand)}
+.wdot{width:6px;height:6px;border-radius:50%;background:var(--olive);flex:none}
+.wleft{margin-left:auto;font-size:11.5px;color:var(--pencil)}
+.wrow{display:flex;gap:8px}
+.wrow input{flex:1;min-width:0;background:var(--paper2);border:1px solid var(--rule);color:var(--ink);
+  padding:11px 14px;border-radius:2px;font-size:14px;font-family:var(--font-hand);outline:none}
+.wrow input:focus{border-color:var(--red)}
+.wrow button{background:var(--red);border:none;color:#fff8ee;padding:11px 19px;border-radius:2px;cursor:pointer;
+  font-size:13.5px;font-family:var(--font-hand);letter-spacing:2px;white-space:nowrap;flex:none}
+.wrow button:hover{background:var(--red-hi)}
 .wrow button:disabled{opacity:.55;cursor:default}
-.wmic{background:var(--card) !important;border:1px solid var(--line) !important;color:var(--fg) !important;
-  padding:0 12px !important;font-size:13px;line-height:1;display:inline-flex;align-items:center;
-  justify-content:center;gap:5px;min-width:46px}
+.wmic{background:var(--paper2) !important;border:1px solid var(--rule) !important;color:var(--ink) !important;
+  padding:0 13px !important;font-size:13px;line-height:1;display:inline-flex;align-items:center;
+  justify-content:center;gap:5px;min-width:48px}
 .wmic svg{display:block}
 .mstop{width:8px;height:8px;border-radius:2px;background:currentColor;display:inline-block}
-.wmic:hover{border-color:var(--accent) !important}
-.wmic.on{background:var(--btn) !important;border-color:var(--btn) !important;color:#fff !important;
+.wmic:hover{border-color:var(--red) !important}
+.wmic.on{background:var(--red) !important;border-color:var(--red) !important;color:#fff8ee !important;
   animation:wrec 1.1s ease-in-out infinite}
 @keyframes wrec{0%,100%{opacity:1}50%{opacity:.55}}
-.wtip b{color:var(--accent);font-weight:600}
-.wtip{font-size:11.5px;color:var(--dim);margin-top:8px;min-height:15px}
-.wtag{font-size:9.5px;padding:0 4px;border-radius:3px;border:1px solid var(--line);color:var(--dim);margin-left:6px}
-.typing .bb{display:flex;gap:4px;align-items:center;padding:13px 15px}
-.typing .dot{width:5px;height:5px;border-radius:50%;background:var(--muted);animation:wblink 1.2s infinite}
+.wtip b{color:var(--red);font-weight:600}
+.wtip{font-size:12px;color:var(--pencil);margin-top:9px;min-height:15px;font-family:var(--font-hand)}
+.wtag{font-size:9.5px;padding:0 4px;border-radius:2px;border:1px solid var(--rule);color:var(--pencil);margin-left:6px}
+.typing .bb{display:flex;gap:4px;align-items:center;padding:14px 16px}
+.typing .dot{width:5px;height:5px;border-radius:50%;background:var(--ink2);animation:wblink 1.2s infinite}
 .typing .dot:nth-child(2){animation-delay:.2s}
 .typing .dot:nth-child(3){animation-delay:.4s}
 @keyframes wblink{0%,60%,100%{opacity:.22}30%{opacity:1}}
-/* 服务健康条 */
-.health{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:0 0 16px;padding:10px 15px;
-  background:var(--band);border:1px solid var(--line);border-radius:8px;font-size:12.5px;color:var(--muted)}
-.health .item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.health .led{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 6px rgba(248,81,73,.5)}
-.health .led.ok{background:var(--green);box-shadow:0 0 6px rgba(63,185,80,.5)}
-.health .name{color:var(--muted)}
-.health .sep{width:1px;height:14px;background:var(--line)}
-.health .disk{color:var(--muted)}
-.health .disk b{color:var(--fg);font-weight:600}
-.health .disk.warn b{color:var(--warn)}
-/* 心情圆点 */
-.mood-dots{display:inline-flex;gap:3px;margin-left:7px;vertical-align:middle}
-.mood-dots i{width:7px;height:7px;border-radius:50%;background:var(--dotoff);display:inline-block}
-.mood-dots i.on{background:var(--accent)}
-.mood-dots i.on.hot{background:var(--orange)}
-/* 聊天流折叠 */
-.stream-tools{display:flex;justify-content:flex-end;margin:-4px 0 10px}
-.stream-tools button{background:var(--card);border:1px solid var(--line);color:var(--muted);padding:4px 11px;
-  border-radius:6px;cursor:pointer;font-size:12px;font-family:inherit}
-.stream-tools button:hover{color:var(--fg);border-color:var(--accent)}
-.stream-more{text-align:center;color:var(--dim);font-size:12px;padding:6px 0 2px}
-/* 体检面板 */
-.row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px}
+
+/* 体检：账本条目 */
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--rule);font-size:13px}
 .row:last-child{border-bottom:none}
-.row .rk{color:var(--muted)}
-.row .rk small{color:var(--dim);font-size:11px;margin-left:4px}
-.ok-t{color:var(--green)}.bad-t{color:var(--red)}
-.bar{height:8px;background:var(--dotoff);border-radius:5px;overflow:hidden;margin:10px 0 4px}
-.bar i{display:block;height:100%;background:var(--green);border-radius:5px;transition:width .3s}
-.bar i.warn{background:var(--warn)}
-/* 近 7 天柱状图 */
-#week{width:100%;height:130px;display:block}
-/* 词云 */
-.cloud{display:flex;flex-wrap:wrap;gap:4px 13px;align-items:baseline;padding:2px 0 4px}
-.cloud span{color:var(--accent);line-height:1.45}
-.cloud span.big{font-weight:600;color:var(--orange)}
-/* 键盘焦点要看得见 */
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:5px}
+.row .rk{color:var(--ink2);font-family:var(--font-hand);letter-spacing:.5px}
+.row .rk small{color:var(--pencil);font-size:11px;margin-left:4px;font-family:var(--font-body)}
+.ok-t{color:var(--olive)}.bad-t{color:var(--red)}
+.bar{height:8px;background:var(--rule2);border-radius:5px;overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;background:var(--olive);border-radius:5px;transition:width .3s}
+.bar i.warn{background:var(--amber)}
+
+.admin{margin-top:14px}
+.admin input{background:var(--paper2);border:1px solid var(--rule);color:var(--ink);padding:8px 12px;border-radius:2px;
+  width:200px;font-size:13px;font-family:var(--font-hand)}
+.admin button{background:var(--red);border:none;color:#fff8ee;padding:8px 15px;border-radius:2px;cursor:pointer;
+  font-size:13px;margin-left:8px;font-family:var(--font-hand);letter-spacing:1px}
+.admin button:hover{background:var(--red-hi)}
+.admin .out{margin-top:10px;color:var(--ink2);font-size:13px;white-space:pre-wrap}
+
+footer{border-top:1px dashed var(--rule);padding-top:14px;color:var(--pencil);font-size:12px;margin-top:26px;
+  font-family:var(--font-hand);letter-spacing:.4px}
+footer code{background:var(--paper2);padding:1px 5px;border-radius:2px;font-size:11px}
+footer .credit{margin-top:6px;font-family:var(--font-body);font-size:11.5px}
+
+:focus-visible{outline:2px solid var(--red);outline-offset:2px;border-radius:2px}
 input:focus{outline:none}
-input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-/* 日期条：藏滚动条，两边做渐隐 */
-.days{scrollbar-width:none}
-.days::-webkit-scrollbar{display:none}
-.days{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);
-  mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%)}
-/* 头像：她用真图，别人用首字 */
-.avt img{width:100%;height:100%;object-fit:cover;display:block}
-/* 回到最新 */
-.jump{position:fixed;right:16px;bottom:16px;z-index:40;display:none;background:var(--accent);color:#fff;
-  border:none;border-radius:999px;padding:9px 16px;font-size:12.5px;font-family:inherit;cursor:pointer;
-  box-shadow:0 2px 10px rgba(0,0,0,.2)}
-.jump.on{display:block}
-.jump:hover{background:var(--btnhover)}
-/* 尊重系统的「减少动效」 */
+input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }
-/* 手机：一列到底，别让人左右横滑 */
+
+/* 手机：单列，别让人横滑 */
 @media (max-width:640px){
-  .wrap{padding:16px 12px 44px}
-  h1{font-size:19px}
+  .wrap{padding:14px 12px calc(48px + env(safe-area-inset-bottom,0px))}
+  h1{font-size:30px;letter-spacing:2px}
+  .hero{height:124px}
+  .tape{left:14px;width:92px;height:26px;top:-11px}
+  .hero-cap{padding:8px 10px}
+  .hero-cap .cap-t{display:none}
+  .hero-cap .cap{font-size:11px}
+  .stamp{font-size:11px;padding:1px 7px}
   .theme-btn{padding:4px 10px;font-size:11.5px}
-  .sub{font-size:12px}
-  .tabs{overflow-x:auto}
-  .tab{padding:8px 12px;font-size:13.5px;white-space:nowrap}
-  .health{gap:6px 12px;padding:9px 11px;font-size:12px}
+  .sub{font-size:12.5px}
+  .tab{padding:7px 12px;font-size:14px;letter-spacing:1px}
+  .health{gap:5px 9px;padding:7px 10px;font-size:11.5px}
   .health .sep{display:none}
-  .cards{grid-template-columns:repeat(2,1fr);gap:8px}
-  .card{padding:10px 11px}
-  .card .k{font-size:10.5px}
-  .card .v{font-size:15px}
-  .panel{padding:11px 12px;border-radius:9px}
-  #trend{height:108px}
-  #week{height:112px}
-  .msg{flex-direction:column;gap:3px;margin-bottom:14px}
-  .who{flex:0 0 auto;text-align:left;font-size:11.5px}
-  .who .t{display:inline;margin-left:6px}
-  .bubble{font-size:13.5px;padding:8px 11px}
+  .sketch{padding:16px 15px 14px}
+  .sketch-big{font-size:21px}
+  .facts>div{min-width:44%;padding:0 12px;border-left:none;border-top:1px dashed var(--rule);padding-top:10px}
+  .facts>div:first-child{border-top:none;padding-top:0}
+  .facts>div:nth-child(2){border-left:none}
+  .panel{padding:13px 14px 14px}
+  #trend{height:112px}
+  #week{height:120px}
   .row{font-size:12.5px;flex-wrap:wrap}
   .row .rk small{margin-left:3px}
-  .admin input{width:100%;margin-bottom:6px}
+  .admin input{width:100%;margin-bottom:8px}
   .admin button{margin-left:0;width:100%}
-  .wrap{padding-bottom:calc(44px + env(safe-area-inset-bottom, 0px))}
-  .hero{height:86px}
   .jump{right:8px;bottom:8px;padding:7px 12px;font-size:12px;opacity:.92}
 }
+
 </style>
 </head>
 <body data-theme="paper">
 <div class="wrap">
-<div class="hero" aria-hidden="true">
-<svg viewBox="0 0 1200 190" preserveAspectRatio="xMidYMid slice">
-  <rect width="1200" height="190" fill="var(--hero-sky)"/>
-  <path d="M0 138 L110 100 L220 132 L340 96 L450 130 L560 92 L680 128 L800 94 L920 130 L1040 100 L1200 132 L1200 190 L0 190 Z" fill="var(--hero-hill)"/>
-  <rect y="150" width="1200" height="40" fill="var(--hero-ground)"/>
-  <rect x="268" y="116" width="94" height="34" fill="var(--hero-brick2)"/>
-  <rect x="282" y="126" width="12" height="14" fill="var(--hero-paper)"/>
-  <rect x="304" y="126" width="12" height="14" fill="var(--hero-paper)"/>
-  <rect x="326" y="126" width="12" height="14" fill="var(--hero-paper)"/>
-  <rect x="360" y="98" width="400" height="52" fill="var(--hero-brick)"/>
-  <rect x="376" y="112" width="14" height="16" fill="var(--hero-paper)"/>
-  <rect x="404" y="112" width="14" height="16" fill="var(--hero-paper)"/>
-  <rect x="432" y="112" width="14" height="16" fill="var(--hero-paper)"/>
-  <rect x="460" y="112" width="14" height="16" fill="var(--hero-paper)"/>
-  <rect x="488" y="112" width="14" height="16" fill="var(--hero-paper)"/>
-  <rect x="630" y="112" width="14" height="16" fill="var(--hero-paper)"/>
-  <rect x="658" y="112" width="14" height="16" fill="var(--hero-paper)"/>
-  <rect x="686" y="112" width="14" height="16" fill="var(--hero-paper)"/>
-  <rect x="714" y="112" width="14" height="16" fill="var(--hero-paper)"/>
-  <rect x="562" y="38" width="76" height="60" fill="var(--hero-paper)"/>
-  <rect x="584" y="12" width="32" height="26" fill="var(--hero-paper)"/>
-  <path d="M600 0 L622 12 L578 12 Z" fill="var(--hero-roof)"/>
-  <rect x="588" y="50" width="24" height="18" fill="var(--hero-brick2)"/>
-  <rect x="760" y="110" width="124" height="40" fill="var(--hero-brick2)"/>
-  <rect x="776" y="120" width="12" height="14" fill="var(--hero-paper)"/>
-  <rect x="798" y="120" width="12" height="14" fill="var(--hero-paper)"/>
-  <rect x="820" y="120" width="12" height="14" fill="var(--hero-paper)"/>
-  <rect x="146" y="166" width="10" height="24" fill="var(--hero-trunk)"/>
-  <circle cx="151" cy="146" r="38" fill="var(--hero-tree)"/>
-  <circle cx="112" cy="160" r="26" fill="var(--hero-tree2)"/>
-  <circle cx="190" cy="158" r="24" fill="var(--hero-tree2)"/>
-  <rect x="1026" y="164" width="9" height="26" fill="var(--hero-trunk)"/>
-  <circle cx="1030" cy="144" r="36" fill="var(--hero-tree)"/>
-  <circle cx="1072" cy="158" r="22" fill="var(--hero-tree2)"/>
-  <circle cx="992" cy="160" r="20" fill="var(--hero-tree2)"/>
-  <circle cx="242" cy="146" r="14" fill="var(--hero-tree2)"/>
-  <circle cx="930" cy="144" r="16" fill="var(--hero-tree2)"/>
-  <circle cx="1140" cy="150" r="18" fill="var(--hero-tree2)"/>
-  <path d="M0 190 L0 180 Q130 172 260 180 Q390 188 520 182 Q650 176 780 182 Q910 188 1040 180 Q1120 176 1200 182 L1200 190 Z" fill="var(--hero-hill)" opacity=".45"/>
-</svg>
-</div>
-<header>
-  <div class="hd">
-    <h1>大肥鱼</h1>
-    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()">晴海晨光</button>
-  </div>
-  <div class="sub"><span class="dot" id="dot"></span><span id="stat" aria-live="polite">读取中…</span></div>
-</header>
 
-<div class="health" id="health"></div>
+  <figure class="hero">
+    <span class="tape"></span>
+    <img src="/photos/hero-notebook.jpg" alt="她在笔记本上写字">
+    <figcaption class="hero-cap">
+      <span class="cap"><span class="cap-t">今天也在写东西 · </span><b id="stamp-day">—</b></span>
+      <span class="stamp">大肥鱼手账</span>
+    </figcaption>
+  </figure>
 
-<nav class="tabs" role="tablist" aria-label="展示内容">
-  <button class="tab on" role="tab" id="tabbtn-overview" aria-controls="tab-overview" aria-selected="true" data-tab="overview" onclick="showTab('overview')">总览</button>
-  <button class="tab" role="tab" id="tabbtn-chat" aria-controls="tab-chat" aria-selected="false" tabindex="-1" data-tab="chat" onclick="showTab('chat')">聊天</button>
-  <button class="tab" role="tab" id="tabbtn-health" aria-controls="tab-health" aria-selected="false" tabindex="-1" data-tab="health" onclick="showTab('health')">体检</button>
-</nav>
-
-<div id="tab-overview" role="tabpanel" aria-labelledby="tabbtn-overview">
-  <div class="cards">
-    <div class="card"><div class="k">心情</div><div class="v" id="mood">–</div></div>
-    <div class="card"><div class="k">正在</div><div class="v" id="act">–</div></div>
-    <div class="card"><div class="k">对你</div><div class="v" id="trust">–</div></div>
-    <div class="card"><div class="k">记着</div><div class="v" id="mem">–</div></div>
-  </div>
-
-  <div class="panel">
-    <h3>今日互动趋势</h3>
-    <div class="legend">
-      <span><i style="background:var(--accent)"></i>她说的</span>
-      <span><i style="background:var(--green)"></i>别人找她</span>
+  <header>
+    <div class="hd">
+      <div class="title">
+        <h1>大肥鱼</h1>
+        <svg class="rl" id="rl-title" height="16" aria-hidden="true"></svg>
+      </div>
+      <button class="theme-btn" id="theme-btn" onclick="toggleTheme()">晴海晨光</button>
     </div>
-    <canvas id="trend"></canvas>
-    <div class="trend-tip" id="trend-tip">按小时统计 · 每 10 秒刷新</div>
-  </div>
+    <div class="sub"><span class="dot" id="dot"></span><span id="stat" aria-live="polite">读取中…</span></div>
+  </header>
 
-  <div class="panel">
-    <h3>近 14 天</h3>
-    <div class="legend">
-      <span><i style="background:var(--accent)"></i>她说的</span>
-      <span><i style="background:var(--green)"></i>别人找她</span>
+  <div class="health" id="health"></div>
+
+  <nav class="tabs" role="tablist" aria-label="展示内容">
+    <button class="tab on" role="tab" id="tabbtn-overview" aria-controls="tab-overview" aria-selected="true" data-tab="overview" onclick="showTab('overview')">今天</button>
+    <button class="tab" role="tab" id="tabbtn-chat" aria-controls="tab-chat" aria-selected="false" tabindex="-1" data-tab="chat" onclick="showTab('chat')">日记</button>
+    <button class="tab" role="tab" id="tabbtn-health" aria-controls="tab-health" aria-selected="false" tabindex="-1" data-tab="health" onclick="showTab('health')">体检</button>
+  </nav>
+
+  <div id="tab-overview" role="tabpanel" aria-labelledby="tabbtn-overview">
+
+    <section class="sketch" id="sketch">
+      <svg class="rl-box" id="rl-box" aria-hidden="true"></svg>
+      <div class="sketch-label">今 日 速 写</div>
+      <p class="sketch-big" id="act">–</p>
+      <dl class="facts">
+        <div><dt>心情</dt><dd id="mood">–</dd></div>
+        <div><dt>对你</dt><dd id="trust">–</dd></div>
+        <div><dt>记着</dt><dd id="mem">–</dd></div>
+      </dl>
+    </section>
+
+    <div class="panel">
+      <h3>今天的动静</h3>
+      <div class="legend">
+        <span><i style="background:var(--red)"></i>她说的</span>
+        <span><i style="background:var(--olive)"></i>别人找她</span>
+      </div>
+      <canvas id="trend"></canvas>
+      <div class="trend-tip" id="trend-tip">按小时统计 · 每 10 秒刷新</div>
     </div>
-    <canvas id="week"></canvas>
-    <div class="trend-tip" id="week-tip">每天两根柱子</div>
-  </div>
 
-  <div class="panel">
-    <h3>她最近常说的 · 近 14 天</h3>
-    <div class="cloud" id="cloud"><span class="empty">统计中…</span></div>
-    <div class="trend-tip">按 2~5 字片段粗略统计，不是严格分词</div>
-  </div>
-
-  <div class="sec" id="unsection" style="display:none">
-    <h2>没说出口的</h2>
-    <div id="unsaid"></div>
-  </div>
-</div>
-
-<div id="tab-chat" role="tabpanel" aria-labelledby="tabbtn-chat" style="display:none">
-  <div class="search">
-    <input id="q" type="search" aria-label="搜索聊天内容" placeholder="搜聊天内容，比如「晚安」「烤肉」" onkeydown="if(event.key==='Enter')doSearch()">
-    <button onclick="doSearch()">搜</button>
-    <button class="plain" id="q-back" onclick="clearSearch()" style="display:none">退出搜索</button>
-  </div>
-
-  <div id="search-view" style="display:none">
-    <div class="days-tip" id="search-tip">搜索中…</div>
-    <div id="hits"></div>
-  </div>
-
-  <div id="normal-view">
-  <div class="days-wrap">
-    <div class="days-tip">看哪一天<span id="day-tip"></span></div>
-    <div class="days" id="days"></div>
-  </div>
-
-  <div class="sec">
-    <h2>对话<span class="n" id="cn"></span></h2>
-    <div class="stream-tools" id="tl-tools" style="display:none">
-      <button onclick="toggleAll('tl')" id="tl-btn">展开全部</button>
+    <div class="panel">
+      <h3>近 14 天</h3>
+      <div class="legend">
+        <span><i style="background:var(--red)"></i>她说的</span>
+        <span><i style="background:var(--olive)"></i>别人找她</span>
+      </div>
+      <canvas id="week"></canvas>
+      <div class="trend-tip" id="week-tip">每天两根柱子</div>
     </div>
-    <div class="tl" id="tl"></div>
-  </div>
-  <button class="jump" id="jump-btn" type="button" onclick="scrollTlBottom()">↓ 最新</button>
-  </div>
 
-  <div class="wchat">
-    <div class="whead"><span class="wdot"></span>在网页里跟她说两句<span class="wleft" id="wleft"></span></div>
-    <div class="wrow" id="wrow-send">
-      <button id="wmic" class="wmic" onclick="toggleRec()" title="按一下开始说，再按一下发出去"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9.2" y="3" width="5.6" height="10.4" rx="2.8"></rect><path d="M6.6 11.4a5.4 5.4 0 0 0 10.8 0"></path><path d="M12 16.8V20"></path><path d="M9.2 20h5.6"></path></svg></button>
-      <input id="wmsg" placeholder="跟她说点什么…（只在这个页面里回你）" maxlength="500" onkeydown="if(event.key==='Enter')sendWeb()">
-      <button onclick="sendWeb()" id="wbtn">发</button>
+    <div class="panel">
+      <h3>她常说的</h3>
+      <div class="cloud" id="cloud"><span class="empty">统计中…</span></div>
+      <div class="trend-tip">按 2~5 字片段粗略统计，不是严格分词</div>
     </div>
-    <input id="wfile" type="file" accept="audio/*" capture style="display:none" onchange="sendVoiceFile(this)">
-    <div class="wtip" id="wtip" role="status" aria-live="polite">只是演示：聊完就散，不写日志、不进她的记忆、不惊动 QQ。按左边的麦克风可以直接说话。</div>
+
+    <div class="sec" id="unsection" style="display:none">
+      <h2>没说出口的<span class="n">她记着的账</span></h2>
+      <div id="unsaid"></div>
+    </div>
+
   </div>
 
-  <div class="admin">
-    <input id="tok" type="password" placeholder="口令（要她在 QQ 里说话才需要）">
-    <button onclick="say()">让她在 QQ 里说点什么</button>
-    <div class="out" id="sayout"></div>
+  <div id="tab-chat" role="tabpanel" aria-labelledby="tabbtn-chat" style="display:none">
+    <div class="search">
+      <input id="q" type="search" aria-label="搜索聊天内容" placeholder="翻本子，比如「晚安」「烤肉」" onkeydown="if(event.key==='Enter')doSearch()">
+      <button onclick="doSearch()">翻</button>
+      <button class="plain" id="q-back" onclick="clearSearch()" style="display:none">合上</button>
+    </div>
+
+    <div id="search-view" style="display:none">
+      <div class="days-tip" id="search-tip">找找看…</div>
+      <div id="hits"></div>
+    </div>
+
+    <div id="normal-view">
+      <div class="days-wrap">
+        <div class="days-tip">翻到哪天<span id="day-tip"></span></div>
+        <div class="days" id="days"></div>
+      </div>
+
+      <div class="sec">
+        <h2>那天写了什么<span class="n" id="cn"></span></h2>
+        <div class="stream-tools" id="tl-tools" style="display:none">
+          <button onclick="toggleAll('tl')" id="tl-btn">展开全部</button>
+        </div>
+        <div class="tl" id="tl"></div>
+      </div>
+    </div>
+
+    <div class="wchat">
+      <div class="whead"><span class="wdot"></span>在本子上跟她说两句<span class="wleft" id="wleft"></span></div>
+      <div class="wrow" id="wrow-send">
+        <button id="wmic" class="wmic" onclick="toggleRec()" title="按一下开始说，再按一下发出去"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9.2" y="3" width="5.6" height="10.4" rx="2.8"></rect><path d="M6.6 11.4a5.4 5.4 0 0 0 10.8 0"></path><path d="M12 16.8V20"></path><path d="M9.2 20h5.6"></path></svg></button>
+        <input id="wmsg" placeholder="跟她说点什么…（只在这个页面里回你）" maxlength="500" onkeydown="if(event.key==='Enter')sendWeb()">
+        <button onclick="sendWeb()" id="wbtn">写</button>
+      </div>
+      <input id="wfile" type="file" accept="audio/*" capture style="display:none" onchange="sendVoiceFile(this)">
+      <div class="wtip" id="wtip" role="status" aria-live="polite">只是演示：聊完就散，不写日志、不进她的记忆、不惊动 QQ。按左边的麦克风可以直接说话。</div>
+    </div>
+
+    <div class="admin">
+      <input id="tok" type="password" placeholder="口令（要她在 QQ 里说话才需要）">
+      <button onclick="say()">让她在 QQ 里说点什么</button>
+      <div class="out" id="sayout"></div>
+    </div>
   </div>
-</div>
 
-<div id="tab-health" role="tabpanel" aria-labelledby="tabbtn-health" style="display:none">
-  <div class="panel"><h3>服务</h3><div id="h-services"></div></div>
-  <div class="panel"><h3>磁盘</h3><div id="h-disk"></div></div>
-  <div class="panel"><h3>进程与主机</h3><div id="h-proc"></div></div>
-  <div class="panel"><h3>今日统计</h3><div id="h-today"></div></div>
-  <div class="panel"><h3>最近巡检</h3><div id="h-check"></div>
-    <div class="trend-tip">来自 drift_check.sh 的每日自检结果</div>
+  <div id="tab-health" role="tabpanel" aria-labelledby="tabbtn-health" style="display:none">
+    <div class="panel"><h3>服务</h3><div id="h-services"></div></div>
+    <div class="panel"><h3>磁盘</h3><div id="h-disk"></div></div>
+    <div class="panel"><h3>进程与主机</h3><div id="h-proc"></div></div>
+    <div class="panel"><h3>今日统计</h3><div id="h-today"></div></div>
+    <div class="panel"><h3>最近巡检</h3><div id="h-check"></div>
+      <div class="trend-tip">来自 drift_check.sh 的每日自检结果</div>
+    </div>
   </div>
+
+  <footer>
+    每 10 秒刷新一次 · 只读展示 · 数据来自本机聊天日志<br>
+    机器人本体在 <code>__PUBLIC_HOST__</code> 上，通过 QQ 私聊跟她说话
+    <div class="credit">页面照片来自 Openverse / Flickr 的开放许可作品（CC0、CC BY 2.0 等），署名与授权见项目内 tools/photos/CREDITS.md</div>
+  </footer>
 </div>
 
-<footer>
-  每 10 秒刷新一次 · 只读展示 · 数据来自本机聊天日志<br>
-  机器人本体在 <code>__PUBLIC_HOST__</code> 上，通过 QQ 私聊跟她说话
-</footer>
-</div>
-
+<script src="/vendor/rough.js"></script>
 <script>
 function esc(s){return String(s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}
 function num(n){ return Number(n)||0 }
@@ -2644,6 +2641,42 @@ setTimeout(function(){
 }, 1200)
 window.addEventListener('resize', function(){ if(cache.hourly){ drawTrend(cache.hourly); drawWeek(cache.week) } })
 </script>
+<script>
+(function(){
+  var d = new Date()
+  var wd = ['日','一','二','三','四','五','六'][d.getDay()]
+  var sd = document.getElementById('stamp-day')
+  if(sd) sd.textContent = d.getFullYear() + '.' + (d.getMonth()+1) + '.' + d.getDate() + ' 周' + wd
+
+  function draw(){
+    if(typeof rough === 'undefined') return
+    var u = document.getElementById('rl-title')
+    if(u){
+      var h1 = document.querySelector('h1')
+      var w = h1 ? Math.round(h1.getBoundingClientRect().width) : 140
+      u.setAttribute('width', w)
+      u.setAttribute('viewBox', '0 0 ' + w + ' 16')
+      u.innerHTML = ''
+      var r = rough.svg(u)
+      // rough.js v4 的绘制方法只把节点返回给你，不会自己挂上去，得手动 append
+      u.appendChild(r.line(1, 9, w - 1, 10, { stroke:'#000000', strokeWidth:2.4, roughness:1.8, bowing:1.4, strokeLinecap:'round' }))
+    }
+    var bx = document.getElementById('rl-box')
+    var sec = document.getElementById('sketch')
+    if(bx && sec){
+      bx.innerHTML = ''
+      var r2 = rough.svg(bx)
+      var b = sec.getBoundingClientRect()
+      bx.appendChild(r2.rectangle(3, 3, Math.max(20, b.width - 6), Math.max(20, b.height - 6),
+        { stroke:'#000000', strokeWidth:0.9, roughness:2.6, bowing:1.1 }))
+    }
+  }
+  draw()
+  window.addEventListener('resize', draw)
+  if(document.fonts && document.fonts.ready){ document.fonts.ready.then(draw) }
+})();
+</script>
+
 </body>
 </html>
 `
@@ -2675,6 +2708,36 @@ const server = http.createServer(async (req, res) => {
         'cache-control': 'public, max-age=604800',
       })
       return res.end(buf)
+    }
+
+    // 页面照片：/photos/hero-notebook.jpg 这类，文件名写死白名单，不做目录穿越
+    if (req.method === 'GET' && path.startsWith('/photos/')) {
+      const pname = path.slice('/photos/'.length)
+      if (!/^[a-z0-9-]+\.jpg$/.test(pname)) return json(res, 400, { error: '没有这张照片' })
+      let pbuf
+      // 注意：处理函数里 const path = url.pathname 遮蔽了 node:path 模块，
+      // 这里必须字符串拼接，不能写 path.join()
+      try { pbuf = fs.readFileSync(TOOLS_DIR + '/photos/' + pname) }
+      catch { return json(res, 404, { error: '没有这张照片' }) }
+      res.writeHead(200, {
+        'content-type': 'image/jpeg',
+        'content-length': pbuf.length,
+        'cache-control': 'public, max-age=86400',
+      })
+      return res.end(pbuf)
+    }
+
+    // 手绘库：/vendor/rough.js（本地托管，不吃 CDN 运行时）
+    if (req.method === 'GET' && path === '/vendor/rough.js') {
+      let rbuf
+      try { rbuf = fs.readFileSync(TOOLS_DIR + '/vendor/rough.js') }
+      catch { return json(res, 404, { error: '没有这个库' }) }
+      res.writeHead(200, {
+        'content-type': 'application/javascript; charset=utf-8',
+        'content-length': rbuf.length,
+        'cache-control': 'public, max-age=604800',
+      })
+      return res.end(rbuf)
     }
 
     // 背景图：/bg/bg-light-a.webp 这类，文件名写死白名单，不做目录穿越
