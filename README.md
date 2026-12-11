@@ -115,7 +115,7 @@ node tools/showcase.mjs
 
 - 只读接口：`/api/state`、`/api/chat?date=`、`/api/search?q=`、`/api/voice/<key>.mp3`
 - 对话接口：`/api/webchat`（文字）、`/api/webvoice`（音频，服务端转码后交云端听写）
-- 网页对话不落盘：上下文、合成语音、额度计数全在进程内存，重启即忘；额度按 IP 计（每分钟 6 句 / 每天 300 句）
+- 网页对话不落盘：上下文、合成语音、额度计数全在进程内存，重启即忘；额度三道闸——每分钟 6 句 / 每人每天 30 句 / 全站每天 300 句，语音另算 10 条/人/天（`SHOWCASE_PER_IP_DAY`、`SHOWCASE_VOICE_PER_IP_DAY` 可调）
 - 展示页本身不含公网地址，部署时用 `SHOWCASE_PUBLIC_HOST` 注入；机主 QQ 用 `SHOWCASE_OWNER` 注入，代码里只留占位号 `1000000001`
 
 ## 目录

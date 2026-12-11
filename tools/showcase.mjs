@@ -117,6 +117,10 @@ const MAX_LINES = 200
  */
 const WEB_PER_MIN = 6
 const WEB_PER_DAY = 300
+// 全站 300 句是天花板，但一个人不该吃掉全部——每人每天另有小额度。
+// 想调不用改代码：SHOWCASE_PER_IP_DAY / SHOWCASE_VOICE_PER_IP_DAY。
+const WEB_PER_IP_DAY = Math.max(1, Number(process.env.SHOWCASE_PER_IP_DAY || 30) || 30)
+const WEB_VOICE_PER_IP_DAY = Math.max(1, Number(process.env.SHOWCASE_VOICE_PER_IP_DAY || 10) || 10)
 const WEB_TEXT_MAX = 500
 const WEB_HISTORY_TURNS = 6
 const WEB_MAX_SID = 240
@@ -133,11 +137,14 @@ const WEB_MEM = {
   turns: new Map(),   // sid -> [{dir,text}]，最多 24 条
   voice: new Map(),   // key -> {buf,dur}，最多 40 条
   hits: new Map(),    // ip  -> [ms...]，只留最近 60 秒
+  ipDay: new Map(),   // ip  -> {day,n} 一个人今天聊了几句
+  voiceDay: new Map(),// ip  -> {day,n} 一个人今天发了几条语音
   day: '',
   dayN: 0,
 }
 const DS_URL = process.env.SHOWCASE_DS_URL || 'https://api.deepseek.com/chat/completions'
-const DS_MODEL = process.env.SHOWCASE_DS_MODEL || 'deepseek-chat'
+// deepseek-chat 这个别名官方 2026-07-24 已退役，新名是 deepseek-flash（V4.1-Flash）。
+const DS_MODEL = process.env.SHOWCASE_DS_MODEL || 'deepseek-flash'
 
 // 展示页自己什么时候起的，体检页要用
 const STARTED_AT = Date.now()
@@ -215,7 +222,24 @@ function webTurns(sid) {
   return WEB_MEM.turns.get(String(sid || 'anon').slice(0, 40)) || []
 }
 
-/** 今天说了几句、这个 ip 最近一分钟几句（全在内存，重启归零） */
+/** 按 ip 的当日计数（只在内存；跨天自动归零，map 太大时顺手扫掉旧天的） */
+function ipDayN(map, ip) {
+  const rec = map.get(ip)
+  return rec && rec.day === dayKey() ? rec.n : 0
+}
+
+function ipDayBump(map, ip) {
+  const today = dayKey()
+  const rec = map.get(ip)
+  if (!rec || rec.day !== today) {
+    map.set(ip, { day: today, n: 1 })
+    if (map.size > 500) for (const [k, v] of map) if (v.day !== today) map.delete(k)
+    return
+  }
+  rec.n += 1
+}
+
+/** 今天说了几句、这个 ip 最近一分钟几句、这个 ip 今天几句（全在内存，重启归零） */
 function webQuota(ip) {
   const today = dayKey()
   if (WEB_MEM.day !== today) {
@@ -227,11 +251,24 @@ function webQuota(ip) {
   const arr = (WEB_MEM.hits.get(ip) || []).filter(t => now - t < 60_000)
   if (arr.length) WEB_MEM.hits.set(ip, arr)
   else WEB_MEM.hits.delete(ip)
-  return { day: WEB_MEM.dayN, lastMin: arr.length }
+  return {
+    day: WEB_MEM.dayN,
+    lastMin: arr.length,
+    ipDay: ipDayN(WEB_MEM.ipDay, ip),
+    ipVoice: ipDayN(WEB_MEM.voiceDay, ip),
+  }
+}
+
+/** 这个人还能聊几句：全站剩的和他自己剩的取小 */
+function leftFor(ip) {
+  const all = Math.max(0, WEB_PER_DAY - WEB_MEM.dayN)
+  const me = Math.max(0, WEB_PER_IP_DAY - ipDayN(WEB_MEM.ipDay, ip))
+  return Math.min(all, me)
 }
 
 function webHit(ip) {
   WEB_MEM.dayN += 1
+  ipDayBump(WEB_MEM.ipDay, ip)
   const arr = WEB_MEM.hits.get(ip) || []
   arr.push(Date.now())
   WEB_MEM.hits.set(ip, arr)
@@ -298,7 +335,10 @@ async function chatTurn({ text, sid, ip, kind = 'text', dur = 0 }) {
     return { code: 429, body: { error: '说太快了，一分钟最多 ' + WEB_PER_MIN + ' 句' } }
   }
   if (q.day >= WEB_PER_DAY) {
-    return { code: 429, body: { error: '今天聊够 ' + WEB_PER_DAY + ' 句了，明天再聊' } }
+    return { code: 429, body: { error: '今天全站聊够 ' + WEB_PER_DAY + ' 句了，她歇一会儿，明天再来' } }
+  }
+  if (q.ipDay >= WEB_PER_IP_DAY) {
+    return { code: 429, body: { error: '你一个人今天聊了 ' + WEB_PER_IP_DAY + ' 句，给别人留点，明天接着来' } }
   }
   let reply
   try {
@@ -321,7 +361,7 @@ async function chatTurn({ text, sid, ip, kind = 'text', dur = 0 }) {
       ok: true,
       you: { time: tIn, dir: 'in', text, who: '橘子', kind, src: 'web', dur },
       her,
-      left: Math.max(0, WEB_PER_DAY - WEB_MEM.dayN),
+      left: leftFor(ip),
     },
   }
 }
@@ -2572,11 +2612,13 @@ const server = http.createServer(async (req, res) => {
     // 她的话不经过 QQ、不进日志、不进记忆，只活在这次浏览的进程内存里；
     // 花的是机主的 token，所以额度按 ip 数（同样只在内存，重启归零）。
     if (req.method === 'GET' && path === '/api/webchat/ping') {
-      const q = webQuota(clientIp(req))
+      const ip = clientIp(req)
       return json(res, 200, {
         ok: true,
         model: DS_MODEL,
-        left: Math.max(0, WEB_PER_DAY - q.day),
+        left: leftFor(ip),
+        perIpDay: WEB_PER_IP_DAY,
+        voicePerIpDay: WEB_VOICE_PER_IP_DAY,
       })
     }
 
@@ -2609,7 +2651,13 @@ const server = http.createServer(async (req, res) => {
       const ip = clientIp(req)
       const q = webQuota(ip)
       if (q.day >= WEB_PER_DAY) {
-        return json(res, 429, { error: '今天聊够 ' + WEB_PER_DAY + ' 句了，明天再聊' })
+        return json(res, 429, { error: '今天全站聊够 ' + WEB_PER_DAY + ' 句了，她歇一会儿，明天再来' })
+      }
+      if (q.ipDay >= WEB_PER_IP_DAY) {
+        return json(res, 429, { error: '你一个人今天聊了 ' + WEB_PER_IP_DAY + ' 句，给别人留点，明天接着来' })
+      }
+      if (q.ipVoice >= WEB_VOICE_PER_IP_DAY) {
+        return json(res, 429, { error: '今天语音发够 ' + WEB_VOICE_PER_IP_DAY + ' 条了，打字也一样' })
       }
       const chunks = []
       let n = 0
@@ -2630,6 +2678,8 @@ const server = http.createServer(async (req, res) => {
           try { sid = decodeURIComponent(String(req.headers['x-sid'] || '')).slice(0, 40) } catch { sid = '' }
           const dur = Math.max(0, Math.min(180, Number(req.headers['x-dur'] || 0) || 0))
           const r = await chatTurn({ text, sid, ip, kind: 'voice', dur })
+          // 语音按成功条数单独计（TTS 是按字计费的，跟文字分开算）
+          if (r.code === 200) ipDayBump(WEB_MEM.voiceDay, ip)
           return json(res, r.code, r.body)
         } catch (error) {
           return json(res, 502, { error: String(error.message) })
