@@ -1089,21 +1089,22 @@ body::after{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;p
 
 /* 顶部照片：她写字的那一页 */
 .hero-wrap{position:relative;margin:0 0 34px}
-.hero{position:relative;margin:0;height:178px;border:1px solid var(--rule);border-radius:3px;
-  overflow:hidden;background:var(--paper2);box-shadow:var(--shadow)}
-.hero-friend{position:absolute;right:4px;bottom:-13px;width:120px;z-index:4;pointer-events:none;
-  filter:drop-shadow(0 4px 7px rgba(45,39,32,.32));transform:rotate(2.6deg)}
-.hero img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.82) contrast(.96)}
-.hero::after{content:'';position:absolute;inset:0;
-  background:linear-gradient(180deg,rgba(45,39,32,.10) 0%,rgba(45,39,32,0) 38%,rgba(45,39,32,.34) 100%)}
+.hero{position:relative;margin:0;height:190px;border:1px solid var(--rule);border-radius:3px;
+  overflow:hidden;background:linear-gradient(180deg,var(--paper2),var(--paper));box-shadow:var(--shadow)}
+.hero::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(102deg,rgba(120,100,70,.03) 0 1px,transparent 1px 7px)}
+.hc{position:absolute;bottom:0;z-index:2;pointer-events:none;width:auto;height:auto;object-fit:contain;
+  filter:drop-shadow(0 3px 5px rgba(45,39,32,.22))}
+.hc-long{right:5%;height:154px}
+.hc-simple{right:18%;height:120px}
+.hc-chibi{right:31%;height:96px;z-index:3}
 .hero-cap{position:absolute;left:0;bottom:0;display:flex;align-items:flex-end;gap:10px;padding:10px 14px;z-index:2}
 .tape{position:absolute;left:26px;top:-14px;width:116px;height:30px;z-index:3;transform:rotate(-3.2deg);
   background:var(--tape);box-shadow:0 1px 2px rgba(59,51,42,.12);opacity:.94}
-.hero-cap .cap{color:#fbf5e9;font-size:12.5px;letter-spacing:.6px;text-shadow:0 1px 2px rgba(0,0,0,.3);min-width:0}
+.hero-cap .cap{color:var(--ink2);font-size:12.5px;letter-spacing:.6px;min-width:0}
 .hero-cap .cap b{font-weight:600}
-.stamp{position:absolute;top:13px;right:15px;z-index:3;font-family:var(--font-hand);color:#fbf5e9;font-size:13px;
-  border:1px solid rgba(251,245,233,.75);padding:2px 9px;border-radius:2px;transform:rotate(2.4deg);
-  text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.stamp{position:absolute;top:13px;right:15px;z-index:3;font-family:var(--font-hand);color:var(--ink2);font-size:13px;
+  border:1px dashed var(--rule);padding:2px 9px;border-radius:2px;transform:rotate(2.4deg);background:var(--paper2)}
 
 /* 页眉 */
 header{margin-bottom:14px}
@@ -1151,9 +1152,9 @@ h1{font-family:var(--font-hand);font-size:38px;line-height:1.1;margin:0;font-wei
 .facts dt{font-size:11px;letter-spacing:2px;color:var(--pencil);font-family:var(--font-hand)}
 .facts dd{margin:3px 0 0;font-family:var(--font-hand);font-size:19px;color:var(--ink)}
 .facts dd small{font-size:12px;color:var(--ink2);font-family:var(--font-body)}
-.pasted{position:absolute;right:20px;top:18px;width:150px;margin:0;transform:rotate(1.6deg)}
-.pasted img{display:block;width:100%;height:104px;object-fit:cover;border:1px solid var(--rule);
-  box-shadow:0 2px 5px rgba(59,51,42,.18)}
+.pasted{position:absolute;right:18px;top:2px;width:104px;margin:0;transform:rotate(1.6deg)}
+.pasted img{display:block;width:100%;height:auto;max-height:118px;object-fit:contain;
+  filter:drop-shadow(0 2px 4px rgba(59,51,42,.22))}
 .ptape{position:absolute;left:50%;top:-9px;width:74px;height:19px;margin-left:-37px;transform:rotate(-4deg);
   background:var(--tape);opacity:.92;box-shadow:0 1px 2px rgba(59,51,42,.12);z-index:2}
 .pasted figcaption{font-family:var(--font-hand);font-size:11.5px;color:var(--pencil);text-align:center;margin-top:5px}
@@ -1362,11 +1363,14 @@ input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
 @media (max-width:640px){
   .wrap{padding:14px 12px calc(48px + env(safe-area-inset-bottom,0px))}
   h1{font-size:30px;letter-spacing:2px}
-  .hero{height:124px}
+  .hero{height:132px}
   .tape{left:14px;width:92px;height:26px;top:-11px}
-  .hero-wrap{margin-bottom:24px}
-  .hero-friend{width:76px;bottom:-6px;right:3px}
+  .hero-wrap{margin-bottom:20px}
+  .hc-long{right:2%;height:112px}
+  .hc-simple{right:16%;height:88px}
+  .hc-chibi{right:29%;height:70px}
   .stamp{top:8px;right:9px;font-size:11px;padding:1px 7px}
+  .pasted{display:none}
   .hero-cap{padding:8px 10px}
   .hero-cap .cap-t{display:none}
   .hero-cap .cap{font-size:11px}
@@ -1400,13 +1404,14 @@ input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
   <div class="hero-wrap">
     <figure class="hero">
       <span class="tape"></span>
-      <img src="/photos/hero-notebook.jpg" alt="她在笔记本上写字">
       <span class="stamp">大肥鱼手账</span>
       <figcaption class="hero-cap">
-        <span class="cap"><span class="cap-t">今天也在写东西 · </span><b id="stamp-day">—</b></span>
+        <span class="cap"><span class="cap-t">她的手账 · </span><b id="stamp-day">—</b></span>
       </figcaption>
+      <img class="hc hc-long" src="/photos/dafeiyu-long.webp" alt="大肥鱼">
+      <img class="hc hc-simple" src="/photos/dafeiyu-simple.webp" alt="大肥鱼">
+      <img class="hc hc-chibi" src="/photos/dafeiyu-chibi.webp" alt="大肥鱼">
     </figure>
-    <img class="hero-friend" src="/photos/dafeiyu-chibi.webp" alt="大肥鱼">
   </div>
 
   <header>
@@ -1441,8 +1446,8 @@ input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
       </dl>
       <figure class="pasted">
         <span class="ptape"></span>
-        <img src="/photos/window-sunrise.jpg" alt="清晨的窗">
-        <figcaption>今天醒得早，窗外有光</figcaption>
+        <img src="/photos/dafeiyu-detailed.webp" alt="大肥鱼">
+        <figcaption>她今天的样子</figcaption>
       </figure>
     </section>
 
@@ -2720,12 +2725,7 @@ document.addEventListener('visibilitychange', function(){
   else { load(); startPoll() }
 })
 startPoll()
-// 另外两套主题的背景图提前拉好：切主题时不会空一瞬
-setTimeout(function(){
-  ;['/bg/bg-light-a.webp','/bg/bg-light-b.webp','/bg/bg-dark-a.webp'].forEach(function(u){
-    var im = new Image(); im.src = u
-  })
-}, 1200)
+// 背景现在是纯 CSS 纸纹，不需要预拉图片
 window.addEventListener('resize', function(){ if(cache.hourly){ drawTrend(cache.hourly); drawWeek(cache.week) } })
 </script>
 <script>
