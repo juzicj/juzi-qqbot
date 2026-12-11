@@ -587,14 +587,40 @@ function emptyHourly() {
  * gzip 到 logs/archive/ 下（明文删掉）。所以这里先找明文，
  * 找不到再解归档——不然页面上「之前的日子」会一天天消失。
  */
-function readChatRaw(date) {
-  const plain = path.join(LOG_DIR, `chat-${date}.log`)
-  try { return fs.readFileSync(plain, 'utf8') } catch { /* 再看归档 */ }
+function chatFilesFor(date) {
+  const out = []
+  // 最老：bridge 自己压缩的归档
+  const arch = path.join(ARCHIVE_DIR, `chat-${date}.log.gz`)
+  try { if (fs.statSync(arch).size > 0) out.push(arch) } catch { /* 没有就算了 */ }
+  // 中间：logrotate 轮转出来的（chat-<日期>.log-<轮转日期>，没压缩）
+  let rot = []
   try {
-    return gunzipSync(fs.readFileSync(path.join(ARCHIVE_DIR, `chat-${date}.log.gz`))).toString('utf8')
-  } catch {
-    return ''
+    rot = fs.readdirSync(LOG_DIR).filter(f => f.startsWith(`chat-${date}.log-`)).sort()
+  } catch { /* 目录读不到就算了 */ }
+  for (const f of rot) {
+    try { if (fs.statSync(path.join(LOG_DIR, f)).size > 0) out.push(path.join(LOG_DIR, f)) } catch { /* 跳过 */ }
   }
+  // 最新：当前明文
+  const plain = path.join(LOG_DIR, `chat-${date}.log`)
+  try { if (fs.statSync(plain).size > 0) out.push(plain) } catch { /* 今天还没聊 */ }
+  return out
+}
+
+/** 明文里还有没有这天的东西（被压缩/被轮转走就是 false）。 */
+function hasPlainChat(date) {
+  try { return fs.statSync(path.join(LOG_DIR, `chat-${date}.log`)).size > 0 } catch { return false }
+}
+
+function readChatRaw(date) {
+  let raw = ''
+  for (const f of chatFilesFor(date)) {
+    try {
+      const buf = fs.readFileSync(f)
+      const text = f.endsWith('.gz') ? gunzipSync(buf).toString('utf8') : buf.toString('utf8')
+      if (text) raw += text
+    } catch { /* 读不到就跳过 */ }
+  }
+  return raw
 }
 
 /** 日志原文 → 结构化记录。解析规则只此一份，别处统计都复用。 */
@@ -665,7 +691,7 @@ function listChatDays(withWeb = false) {
       if (m) seen.add(m[1])
     }
   }
-  scan(LOG_DIR, /^chat-(\d{4}-\d{2}-\d{2})\.log$/)
+  scan(LOG_DIR, /^chat-(\d{4}-\d{2}-\d{2})\.log(-\d{8})?$/)
   scan(ARCHIVE_DIR, /^chat-(\d{4}-\d{2}-\d{2})\.log\.gz$/)
 
   const out = []
@@ -676,8 +702,8 @@ function listChatDays(withWeb = false) {
     out.push({
       date,
       n,
-      // 明文已经被压走了，前端可以标一下
-      gz: !fs.existsSync(path.join(LOG_DIR, `chat-${date}.log`)),
+      // 明文里已经没东西了（被压缩或被轮转走），前端标一下
+      gz: !hasPlainChat(date),
     })
   }
   // 新的一天刚开始，chat-<今天>.log 还没建出来。
@@ -1701,7 +1727,7 @@ function renderDays(){
     const on = d.date === cache.day
     const label = d.date === cache.today ? '今天' : d.date.slice(5)
     html += '<button class="day'+(on?' on':'')+(d.gz?' gz':'')+'" data-date="'+d.date+'"'
-      + ' title="'+d.date+' 共 '+d.n+' 条'+(d.gz?'（已归档压缩）':'')+'">' + label
+      + ' title="'+d.date+' 共 '+d.n+' 条'+(d.gz?'（已归档）':'')+'">' + label
       + '<span class="n">'+d.n+'</span></button>'
   }
   const sl = box.scrollLeft
