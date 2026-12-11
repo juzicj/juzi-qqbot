@@ -1053,6 +1053,8 @@ const PAGE_RAW = `<!DOCTYPE html>
   --red:#b4563c; --red-hi:#c4684d; --olive:#5c7c4f; --gold:#bd8a2f; --amber:#d9973f; --blue:#5b7f9e;
   --shadow:0 1px 0 rgba(59,51,42,.07);
   --rl-box:rgba(59,51,42,.34);
+  /* 画布脚本读的是旧变量名，这里做别名，保证曲线颜色跟图例一致 */
+  --accent:var(--red);--green:var(--olive);--grid:var(--rule2);--dim:var(--pencil);
   --font-hand:"LXGW WenKai","霞鹜文楷","Kaiti SC",KaiTi,STKaiti,"Songti SC",STSong,SimSun,serif;
   --font-body:"Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif;
 }
@@ -1063,6 +1065,7 @@ body[data-theme="light"]{
   --red:#b4563c; --red-hi:#9d4630; --olive:#5c7c4f; --gold:#a9701a; --amber:#c2610b; --blue:#4c6f8c;
   --shadow:0 1px 0 rgba(45,39,32,.06);
   --rl-box:rgba(45,39,32,.3);
+  --accent:var(--red);--green:var(--olive);--grid:var(--rule2);--dim:var(--pencil);
 }
 body[data-theme="dark"]{
   --paper:#1b1713; --paper2:#231e18; --slip:#272118; --tape:rgba(58,48,36,.92);
@@ -1071,6 +1074,7 @@ body[data-theme="dark"]{
   --red:#d2795e; --red-hi:#e08d70; --olive:#8aae7b; --gold:#d8ac5c; --amber:#e3a557; --blue:#7fa3c2;
   --shadow:0 1px 0 rgba(0,0,0,.28);
   --rl-box:rgba(236,226,207,.26);
+  --accent:var(--red);--green:var(--olive);--grid:var(--rule2);--dim:var(--pencil);
 }
 body{margin:0;padding:0;color:var(--ink);background:var(--paper);
   font-family:var(--font-body);font-size:14px;line-height:1.7;
@@ -1144,6 +1148,12 @@ h1{font-family:var(--font-hand);font-size:38px;line-height:1.1;margin:0;font-wei
 .facts dt{font-size:11px;letter-spacing:2px;color:var(--pencil);font-family:var(--font-hand)}
 .facts dd{margin:3px 0 0;font-family:var(--font-hand);font-size:19px;color:var(--ink)}
 .facts dd small{font-size:12px;color:var(--ink2);font-family:var(--font-body)}
+.pasted{position:absolute;right:20px;top:18px;width:150px;margin:0;transform:rotate(1.6deg)}
+.pasted img{display:block;width:100%;height:104px;object-fit:cover;border:1px solid var(--rule);
+  box-shadow:0 2px 5px rgba(59,51,42,.18)}
+.ptape{position:absolute;left:50%;top:-9px;width:74px;height:19px;margin-left:-37px;transform:rotate(-4deg);
+  background:var(--tape);opacity:.92;box-shadow:0 1px 2px rgba(59,51,42,.12);z-index:2}
+.pasted figcaption{font-family:var(--font-hand);font-size:11.5px;color:var(--pencil);text-align:center;margin-top:5px}
 .mood-dots{display:inline-flex;gap:3px;margin-left:7px;vertical-align:middle}
 .mood-dots i{width:7px;height:7px;border-radius:50%;background:var(--rule);display:inline-block}
 .mood-dots i.on{background:var(--red)}
@@ -1343,6 +1353,7 @@ input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
   .health{gap:5px 9px;padding:7px 10px;font-size:11.5px}
   .health .sep{display:none}
   .sketch{padding:16px 15px 14px}
+  .pasted{display:none}
   .sketch-big{font-size:21px}
   .facts>div{min-width:44%;padding:0 12px;border-left:none;border-top:1px dashed var(--rule);padding-top:10px}
   .facts>div:first-child{border-top:none;padding-top:0}
@@ -1401,6 +1412,11 @@ input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
         <div><dt>对你</dt><dd id="trust">–</dd></div>
         <div><dt>记着</dt><dd id="mem">–</dd></div>
       </dl>
+      <figure class="pasted">
+        <span class="ptape"></span>
+        <img src="/photos/window-sunrise.jpg" alt="清晨的窗">
+        <figcaption>今天醒得早，窗外有光</figcaption>
+      </figure>
     </section>
 
     <div class="panel">
