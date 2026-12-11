@@ -48,6 +48,8 @@ QQ 用户 ──▶ NapCat(:3000) ──HTTP POST──▶ bridge.mjs(:15500) �
    - `1000000002`：机器人自己
    - `1000000003` 起：其他私聊白名单
    - `3000000001`：群白名单
+
+   **仓库是脱敏版**：文档与代码里的 QQ 号、服务器 IP、姓名、好友昵称、本机用户名都换成了占位值；真实值放在 `config.json`、环境变量和服务器配置里，一律不进代码库。
 3. 填入密钥，**不要提交 `config.json`**：
    - `mail.auth`：邮箱 SMTP 授权码（可同时用环境变量 `QQ_MAIL_AUTH`）
    - `onebot.token`：若 NapCat 启用了 token
@@ -107,13 +109,14 @@ node tools/demo-memory-retrieve.mjs   # 记忆检索对照演示（合成数据�
 SHOWCASE_PORT=8080 SHOWCASE_HOST=0.0.0.0 \
 SHOWCASE_TOKEN=写操作的令牌 \
 SHOWCASE_PUBLIC_HOST=你的服务器地址 \
+SHOWCASE_OWNER=真实机主QQ \
 node tools/showcase.mjs
 ```
 
 - 只读接口：`/api/state`、`/api/chat?date=`、`/api/search?q=`、`/api/voice/<key>.mp3`
 - 对话接口：`/api/webchat`（文字）、`/api/webvoice`（音频，服务端转码后交云端听写）
 - 网页对话不落盘：上下文、合成语音、额度计数全在进程内存，重启即忘；额度按 IP 计（每分钟 6 句 / 每天 300 句）
-- 展示页本身不含公网地址，部署时用 `SHOWCASE_PUBLIC_HOST` 注入
+- 展示页本身不含公网地址，部署时用 `SHOWCASE_PUBLIC_HOST` 注入；机主 QQ 用 `SHOWCASE_OWNER` 注入，代码里只留占位号 `1000000001`
 
 ## 目录
 

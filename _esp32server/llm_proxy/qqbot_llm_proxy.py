@@ -186,7 +186,7 @@ def _memory_text() -> str:
     who = _read_json("who.json")
     parts: list[str] = [
         "【你在 QQ 那边经历过的事】",
-        "对面是<机主姓名>，你爸。你现在是在语音里，不是打字。",
+        "对面是你爸。你现在是在语音里，不是打字。",
     ]
 
     recent = _recent_private_chat()

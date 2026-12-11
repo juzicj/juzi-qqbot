@@ -94,6 +94,7 @@ const BRIDGE = 'http://127.0.0.1:15500'
 const ADMIN_TOKEN = process.env.SHOWCASE_TOKEN || ''
 
 // 她的机主。写操作的收件人固定成这个人，不接受客户端指定。
+// 仓库里只放占位号；部署时用 SHOWCASE_OWNER 注入真实机主 QQ（不进代码库）。
 const OWNER_QQ = process.env.SHOWCASE_OWNER || '1000000001'
 
 // 展示页最多给看多少条聊天记录
@@ -665,8 +666,8 @@ function readState() {
   const memory = readJson(path.join(STATE_DIR, 'memory.json'), {})
 
   // 她的情绪取机主那条（她对机主的那份状态）
-  const owner = emo.people?.['p:1000000001'] ?? emo.people?.default ?? {}
-  const trust = heart.trust?.['1000000001'] ?? 0
+  const owner = emo.people?.['p:' + OWNER_QQ] ?? emo.people?.default ?? {}
+  const trust = heart.trust?.[OWNER_QQ] ?? 0
 
   // 未说出口的话：只取文本，不带时间和是不是已经说过的标记
   const unsaid = (heart.unsaid ?? [])
