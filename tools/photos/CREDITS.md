@@ -1,10 +1,10 @@
 # 展示页用到的图
 
-页面上现在**只有大肥鱼自己的形象图**，没有通用图库照片。
+页面上只有两张图：她的 Q 版形象，和时间轴头像。
 
 | 文件 | 用在哪 | 来源 | 许可 |
 |---|---|---|---|
-| dafeiyu-chibi.webp | 首页纸带上的贴纸 | aigengtu.com「本站自有」7 套三视图之 05-chibi-blue-maid | 可免费下载用于个人同人二创 |
+| dafeiyu-chibi.webp | 头部标题旁边的头像 | aigengtu.com「本站自有」7 套三视图之 05-chibi-blue-maid | 可免费下载用于个人同人二创 |
 | tools/avatar.jpg | 时间轴里她的头像 | 项目自带（做 QQ 表情用的那张 Q 版抱饭碗） | 项目自有 |
 
 - 站点：<https://aigengtu.com/dafeiyu-views>（作者：梗鲸 / aigengtu.com）
@@ -15,7 +15,7 @@
 ## 只用 Q 版
 
 站内另外几套（长裙 / 简约短裙 / 洛丽塔细节版）是露腿的成人化二设，**一律不用**，
-避免页面出现擦边元素。目前页面上的形象只有 Q 版这一套。
+避免页面出现擦边元素。
 
 ## 署名链（按该站说明，必须跟着一起标）
 
@@ -26,19 +26,13 @@
 
 ⚠️ 这套图适合**个人展示**。页面一旦用于商业用途，得重新确认授权（非商用条款 + 相同方式共享）。
 
-## 字体
-
-- **霞鹜文楷 LXGW WenKai**：标题与手写体文本用，走 jsDelivr 的 lxgw-wenkai-webfont（MIT）。
-  本地回退：Kaiti SC / KaiTi / STKaiti / 宋体。
-  <https://github.com/lxgw/LxgwWenKai>
-
 ## 品牌标记
 
 - **DeepSeek 官方图标**（鲸鱼）：取自 <https://cdn.deepseek.com/favicon.svg>，存在 tools/logo/deepseek.svg。
   这是 DeepSeek 的商标，仅用于标明「她的大脑是谁」，不作任何改动与再分发之外的用途。
   文字标 `deepseek` 是页面里排的 HTML 文本，不是图片的一部分。
 
-## 手绘装饰
+## 字体
 
-- **rough.js 4.6.6**：本地托管在 tools/vendor/rough.js（MIT），只用来画标题下划线和「今日速写」的边框。
-  <https://github.com/moritz/rough>
+页面只用系统字体（微软雅黑 / PingFang SC），数字和时间用系统等宽字体。
+**不再引入外部字体** —— 第三方手写体是「AI 味」的来源之一。
