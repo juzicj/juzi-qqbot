@@ -1334,6 +1334,20 @@ footer .credit.ds img{display:block;width:26px;height:26px;flex:none}
 footer .credit.ds .ds-name{font-size:15px;font-weight:600;letter-spacing:-.5px;color:#4d6bde}
 footer .credit.ds b{color:var(--ink);font-weight:600}
 
+/* —— 动效：只有两处，一次入场编排 + 实时更新提示 —— */
+@keyframes riseIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.hero{animation:riseIn .7s ease both}
+header{animation:riseIn .7s .06s ease both}
+.tabs{animation:riseIn .7s .14s ease both}
+.sketch{animation:riseIn .7s .1s ease both}
+.panel{animation:riseIn .7s .2s ease both}
+#trend,#week{animation:riseIn .8s .3s ease both}
+@keyframes rowIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.tline.fresh{animation:rowIn .45s ease both}
+@keyframes newInk{0%{box-shadow:0 0 0 4px rgba(180,86,60,.3)}100%{box-shadow:var(--shadow)}}
+.tline.fresh .bb{animation:newInk 1.8s ease}
+@keyframes dotPulse{0%,100%{transform:scale(1)}40%{transform:scale(1.7)}}
+.dot.pulse{animation:dotPulse .9s ease}
 :focus-visible{outline:2px solid var(--red);outline-offset:2px;border-radius:2px}
 input:focus{outline:none}
 input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
@@ -1483,6 +1497,8 @@ input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
       </div>
     </div>
 
+    <button class="jump" id="jump-btn" type="button" onclick="scrollTlBottom()">↓ 最新</button>
+
     <div class="wchat">
       <div class="whead"><span class="wdot"></span>在本子上跟她说两句<span class="wleft" id="wleft"></span></div>
       <div class="wrow" id="wrow-send">
@@ -1572,7 +1588,12 @@ function tlDivider(prev, now){
   return ''
 }
 
-function tlLine(m){
+// 一条消息的指纹：用来判断它是不是刚冒出来的
+function msgKey(m){ return m.time + '|' + m.dir + '|' + String(m.text || '').slice(0,60) }
+let seenKeys = null      // null = 还没建立基线
+let freshCount = 0       // 还没被看到的条数
+
+function tlLine(m, fresh){
   const out = m.dir === 'out'
   const who = out ? '鱼' : String(m.who || '?').slice(0, 2)
   let body = ''
@@ -1629,7 +1650,7 @@ function tlLine(m){
   const avt = out
     ? '<div class="avt"><img src="/avatar.jpg" alt="大肥鱼"></div>'
     : '<div class="avt">' + esc(who) + '</div>'
-  return '<div class="tline ' + (out ? 'out' : 'in') + rev + '">'
+  return '<div class="tline ' + (out ? 'out' : 'in') + rev + (fresh ? ' fresh' : '') + '">'
     + avt
     + '<div class="tmain"><div class="tmeta">' + esc(m.time) + tag + '</div>' + body + '</div>'
     + '</div>'
@@ -1665,12 +1686,23 @@ function paintTimeline(){
   }
   const showAll = expanded.tl || list.length <= COLLAPSE_LIMIT
   const shown = showAll ? list : list.slice(-COLLAPSE_LIMIT)
+  // 哪些是刚冒出来的：第一次画是基线（不算新的），之后新来的才标
+  const keys = []
+  for(let i=0;i<shown.length;i++) keys.push(msgKey(shown[i]))
+  const freshSet = {}
+  if(seenKeys){
+    for(let i=0;i<keys.length;i++){ if(!seenKeys[keys[i]]) freshSet[keys[i]] = 1 }
+  }
+  seenKeys = {}
+  for(let i=0;i<keys.length;i++) seenKeys[keys[i]] = 1
+  const freshTotal = Object.keys(freshSet).length
+  if(freshTotal) freshCount += freshTotal
   let html = ''
   if(!showAll) html += '<div class="stream-more">上面只显示最近 ' + COLLAPSE_LIMIT + ' 条</div>'
   let prev = ''
   for(let i=0;i<shown.length;i++){
     const m = shown[i]
-    html += tlDivider(prev, m.time) + tlLine(m)
+    html += tlDivider(prev, m.time) + tlLine(m, !!freshSet[msgKey(m)])
     prev = m.time
   }
   // 每 10 秒刷一次：重绘前记住滚动位置，别把人从中间拽回顶部
@@ -2263,6 +2295,7 @@ function toggleTheme(){
   applyTheme(THEMES[(i + 1) % THEMES.length])
 }
 
+let lastTotal = null      // 上次看到的今日条数，用来判断有没有新消息
 async function load(){
   let d
   try{ d = await (await fetch('/api/state', { headers: authHeaders() })).json() }
@@ -2273,7 +2306,15 @@ async function load(){
   }
 
   const h = d.health
-  document.getElementById('dot').className = 'dot ' + (h.online?'on':'off')
+  const dot = document.getElementById('dot')
+  const prevTotal = lastTotal
+  lastTotal = d.today.total
+  dot.className = 'dot ' + (h.online?'on':'off')
+  // 今天多了消息：状态点跳一下，别让人错过
+  if(prevTotal !== null && d.today.total > prevTotal){
+    dot.classList.add('pulse')
+    setTimeout(function(){ dot.classList.remove('pulse') }, 950)
+  }
   document.getElementById('stat').textContent =
     (h.online?'在线':'离线')+' · 已运行 '+Math.floor(num(h.uptime)/60)+' 分钟'
     +' · 今日 '+d.today.total+' 条消息'
@@ -2445,6 +2486,7 @@ function appendTyping(box){
 }
 
 function scrollTlBottom(){
+  freshCount = 0
   const list = document.querySelectorAll('#tl .tline')
   if(!list.length) return
   setTimeout(function(){ list[list.length - 1].scrollIntoView({ block: 'nearest' }) }, 30)
@@ -2457,6 +2499,9 @@ function updateJump(){
   if(curTab !== 'chat'){ btn.classList.remove('on'); return }
   const far = window.innerHeight + window.scrollY < document.body.scrollHeight - 520
   btn.classList.toggle('on', far)
+  // 已经看到最新了，计数就别一直挂着
+  if(!far) freshCount = 0
+  btn.textContent = freshCount > 0 ? ('↓ 最新 · ' + freshCount) : '↓ 最新'
 }
 window.addEventListener('scroll', updateJump, { passive: true })
 
@@ -2649,6 +2694,12 @@ try{
 applyTheme(initTheme)
 showTab(initTab)
 setWState()
+// 实时推送：服务端一有动静就推，页面立刻刷；断了也不怕，下面还有 10 秒轮询兜底
+try{
+  var es = new EventSource('/api/stream')
+  es.addEventListener('change', function(){ load() })
+  es.onerror = function(){ /* 断了就靠轮询 */ }
+}catch(e){}
 // 先验一下存着的口令，再拉数据 —— 不然第一次拿到的只是不含网页对话的公开视图
 refreshQuota().then(function(){ load() })
 // 页面切到后台就停轮询：省电，也免得回来时一堆请求排队
@@ -2675,7 +2726,7 @@ window.addEventListener('resize', function(){ if(cache.hourly){ drawTrend(cache.
   var sd = document.getElementById('stamp-day')
   if(sd) sd.textContent = d.getFullYear() + '.' + (d.getMonth()+1) + '.' + d.getDate() + ' 周' + wd
 
-  function draw(){
+  function draw(anim){
     if(typeof rough === 'undefined') return
     var u = document.getElementById('rl-title')
     if(u){
@@ -2686,7 +2737,8 @@ window.addEventListener('resize', function(){ if(cache.hourly){ drawTrend(cache.
       u.innerHTML = ''
       var r = rough.svg(u)
       // rough.js v4 的绘制方法只把节点返回给你，不会自己挂上去，得手动 append
-      u.appendChild(r.line(1, 9, w - 1, 10, { stroke:'#000000', strokeWidth:2.4, roughness:1.8, bowing:1.4, strokeLinecap:'round' }))
+      u.appendChild(r.line(1, 9, w - 1, 10, { stroke:'#000000', strokeWidth:2.4, roughness:1.8, bowing:1.4,
+        strokeLinecap:'round', animation: anim ? { duration: 700, delay: 220 } : false }))
     }
     var bx = document.getElementById('rl-box')
     var sec = document.getElementById('sketch')
@@ -2695,12 +2747,13 @@ window.addEventListener('resize', function(){ if(cache.hourly){ drawTrend(cache.
       var r2 = rough.svg(bx)
       var b = sec.getBoundingClientRect()
       bx.appendChild(r2.rectangle(3, 3, Math.max(20, b.width - 6), Math.max(20, b.height - 6),
-        { stroke:'#000000', strokeWidth:0.9, roughness:2.6, bowing:1.1 }))
+        { stroke:'#000000', strokeWidth:0.9, roughness:2.6, bowing:1.1,
+          animation: anim ? { duration: 800, delay: 480 } : false }))
     }
   }
-  draw()
-  window.addEventListener('resize', draw)
-  if(document.fonts && document.fonts.ready){ document.fonts.ready.then(draw) }
+  draw(true)
+  window.addEventListener('resize', function(){ draw(false) })
+  if(document.fonts && document.fonts.ready){ document.fonts.ready.then(function(){ draw(false) }) }
 })();
 </script>
 
@@ -2712,6 +2765,31 @@ window.addEventListener('resize', function(){ if(cache.hourly){ drawTrend(cache.
 const PUBLIC_HOST = process.env.SHOWCASE_PUBLIC_HOST || '一台云服务器'
 const PAGE = PAGE_RAW.split('__PUBLIC_HOST__').join(PUBLIC_HOST)
 
+// ---- 实时推送（SSE）----
+// 桥把新消息写进 logs/、把情绪写进 state/，这边一有变化就推给页面，
+// 不用干等 10 秒轮询。页面断线也不慌，客户端还留着轮询兜底。
+const SSE = new Set()
+let sseTimer = null
+function sseBroadcast(){
+  if(sseTimer) return
+  sseTimer = setTimeout(function(){
+    sseTimer = null
+    if(!SSE.size) return
+    const payload = 'event: change\ndata: {"at":' + Date.now() + '}\n\n'
+    for(const res of SSE){
+      try { res.write(payload) } catch(e) { SSE.delete(res) }
+    }
+  }, 400)
+}
+function sseWatch(){
+  const dirs = [LOG_DIR, ARCHIVE_DIR, STATE_DIR]
+  for(const d of dirs){
+    try { fs.watch(d, function(){ sseBroadcast() }) }
+    catch(e) { /* 目录不在就算了，客户端还有轮询兜底 */ }
+  }
+}
+sseWatch()
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x')
   const path = url.pathname
@@ -2719,6 +2797,22 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && (path === '/' || path === '/index.html')) {
       return send(res, 200, 'text/html; charset=utf-8', PAGE)
+    }
+
+    // 实时流：页面订阅后，聊天日志或状态一变就推一条 change
+    if (req.method === 'GET' && path === '/api/stream') {
+      res.writeHead(200, {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-cache, no-transform',
+        'connection': 'keep-alive',
+        'x-accel-buffering': 'no',
+      })
+      res.write('retry: 3000\n\n')
+      SSE.add(res)
+      // 心跳：中间有隧道/反代，空闲久了连接会被掐掉
+      const hb = setInterval(function(){ try { res.write(': ping\n\n') } catch(e){} }, 25000)
+      req.on('close', function(){ clearInterval(hb); SSE.delete(res) })
+      return
     }
 
     // 她的头像：/avatar.jpg（只读一个固定文件，带长缓存）
