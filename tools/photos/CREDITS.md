@@ -18,6 +18,12 @@
   本地回退：Kaiti SC / KaiTi / STKaiti / 宋体。
   <https://github.com/lxgw/LxgwWenKai>
 
+## 品牌标记
+
+- **DeepSeek 官方图标**（鲸鱼）：取自 <https://cdn.deepseek.com/favicon.svg>，存在 tools/logo/deepseek.svg。
+  这是 DeepSeek 的商标，仅用于标明「她的大脑是谁」，不作任何改动与再分发之外的用途。
+  文字标 `deepseek` 是页面里排的 HTML 文本，不是图片的一部分。
+
 ## 手绘装饰
 
 - **rough.js 4.6.6**：本地托管在 tools/vendor/rough.js（MIT），只用来画标题下划线和「今日速写」的边框。

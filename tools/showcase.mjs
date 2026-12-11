@@ -1329,6 +1329,10 @@ footer{border-top:1px dashed var(--rule);padding-top:14px;color:var(--pencil);fo
   font-family:var(--font-hand);letter-spacing:.4px}
 footer code{background:var(--paper2);padding:1px 5px;border-radius:2px;font-size:11px}
 footer .credit{margin-top:6px;font-family:var(--font-body);font-size:11.5px}
+footer .credit.ds{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--ink2)}
+footer .credit.ds img{display:block;width:26px;height:26px;flex:none}
+footer .credit.ds .ds-name{font-size:15px;font-weight:600;letter-spacing:-.5px;color:#4d6bde}
+footer .credit.ds b{color:var(--ink);font-weight:600}
 
 :focus-visible{outline:2px solid var(--red);outline-offset:2px;border-radius:2px}
 input:focus{outline:none}
@@ -1510,6 +1514,11 @@ input:focus-visible{outline:2px solid var(--red);outline-offset:1px}
   <footer>
     每 10 秒刷新一次 · 只读展示 · 数据来自本机聊天日志<br>
     机器人本体在 <code>__PUBLIC_HOST__</code> 上，通过 QQ 私聊跟她说话
+    <div class="credit ds">
+      <img src="/logo/deepseek.svg" alt="DeepSeek" width="26" height="26">
+      <span class="ds-name">deepseek</span>
+      <span>她的大脑 · <b id="ds-model">—</b></span>
+    </div>
     <div class="credit">页面照片来自 Openverse / Flickr 的开放许可作品（CC0、CC BY 2.0 等），署名与授权见项目内 tools/photos/CREDITS.md</div>
   </footer>
 </div>
@@ -2405,6 +2414,8 @@ async function refreshQuota(){
     const j = await r.json().catch(function(){ return {} })
     const wl = document.getElementById('wleft')
     if(wl && r.ok) wl.textContent = j.left < 0 ? '随便聊，今天不限量' : '今天还能聊 ' + j.left + ' 句'
+    const dm = document.getElementById('ds-model')
+    if(dm && r.ok && j.model) dm.textContent = j.model
   }catch(e){}
 }
 
@@ -2741,6 +2752,19 @@ const server = http.createServer(async (req, res) => {
         'cache-control': 'public, max-age=86400',
       })
       return res.end(pbuf)
+    }
+
+    // 品牌标记：/logo/deepseek.svg（官方图标，白名单单文件）
+    if (req.method === 'GET' && path === '/logo/deepseek.svg') {
+      let lbuf
+      try { lbuf = fs.readFileSync(TOOLS_DIR + '/logo/deepseek.svg') }
+      catch { return json(res, 404, { error: '没有这个标记' }) }
+      res.writeHead(200, {
+        'content-type': 'image/svg+xml; charset=utf-8',
+        'content-length': lbuf.length,
+        'cache-control': 'public, max-age=604800',
+      })
+      return res.end(lbuf)
     }
 
     // 手绘库：/vendor/rough.js（本地托管，不吃 CDN 运行时）
