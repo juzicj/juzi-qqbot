@@ -366,7 +366,7 @@ async function chatTurn({ text, sid, ip, kind = 'text', dur = 0 }) {
     code: 200,
     body: {
       ok: true,
-      you: { time: tIn, dir: 'in', text, who: '橘子', kind, src: 'web', dur },
+      you: { time: tIn, dir: 'in', text, who: '你', kind, src: 'web', dur },
       her,
       left: leftFor(ip),
     },
@@ -1095,6 +1095,13 @@ h2 .n{color:var(--muted);font-size:12px;font-weight:400;margin-left:6px}
 .tl{padding-top:2px}
 .tline{display:flex;gap:9px;margin-bottom:13px;align-items:flex-start}
 .tline.out{flex-direction:row-reverse}
+/* 网页访客视角：自己靠右、她靠左（跟 QQ 记录视角相反），加 webrev 翻转 */
+.tline.webrev{flex-direction:row-reverse}
+.tline.out.webrev{flex-direction:row}
+.tline.webrev .tmain{text-align:right}
+.tline.out.webrev .tmain{text-align:left}
+.tline.webrev .pstack{align-items:flex-end}
+.tline.out.webrev .pstack{align-items:flex-start}
 .avt{flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:var(--card2);color:var(--muted);
   display:flex;align-items:center;justify-content:center;font-size:11px;border:1px solid var(--line);overflow:hidden}
 .tline.out .avt{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -1521,7 +1528,9 @@ function tlLine(m){
   }
   // 网页里聊出来的气泡标个「网」，跟 QQ 记录区分开
   const tag = m.src === 'web' ? '<span class="wtag">网</span>' : ''
-  return '<div class="tline ' + (out ? 'out' : 'in') + '">'
+  // 网页对话按访客视角排：自己靠右、她靠左
+  const rev = m.src === 'web' ? ' webrev' : ''
+  return '<div class="tline ' + (out ? 'out' : 'in') + rev + '">'
     + '<div class="avt">' + esc(who) + '</div>'
     + '<div class="tmain"><div class="tmeta">' + esc(m.time) + tag + '</div>' + body + '</div>'
     + '</div>'
@@ -2402,7 +2411,7 @@ async function sendVoiceBlob(blob, dur){
     return
   }
   webBusy = true
-  const you = { time: nowHms(), dir: 'in', text: '', who: '橘子', kind: 'voice', src: 'web', webvoice: true, dur: dur }
+  const you = { time: nowHms(), dir: 'in', text: '', who: '你', kind: 'voice', src: 'web', webvoice: true, dur: dur }
   cache.others.push(you)
   paintTimeline()
   scrollTlBottom()
@@ -2456,8 +2465,8 @@ async function sendWeb(){
   btn.disabled = true
   btn.textContent = '…'
   setWTip('')
-  // 先把你说的挂到左边，别对着空屏等
-  const you = { time: nowHms(), dir: 'in', text: text, who: '橘子', kind: 'text', src: 'web' }
+  // 先把你说的挂到右边，别对着空屏等（访客视角：自己靠右，她靠左）
+  const you = { time: nowHms(), dir: 'in', text: text, who: '你', kind: 'text', src: 'web' }
   cache.others.push(you)
   el.value = ''
   paintTimeline()
