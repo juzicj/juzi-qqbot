@@ -121,6 +121,10 @@ const WEB_PER_DAY = 300
 // 想调不用改代码：SHOWCASE_PER_IP_DAY / SHOWCASE_VOICE_PER_IP_DAY。
 const WEB_PER_IP_DAY = Math.max(1, Number(process.env.SHOWCASE_PER_IP_DAY || 30) || 30)
 const WEB_VOICE_PER_IP_DAY = Math.max(1, Number(process.env.SHOWCASE_VOICE_PER_IP_DAY || 10) || 10)
+// 2026-12-11 展示期：机主说「聊天暂时不要有限制，展示结束再说」。
+// 默认放开；想恢复限流有两种办法——服务器上设 SHOWCASE_UNLIMITED=0 重启，
+// 或者把这行的默认值 '1' 改回 '0'。
+const WEB_UNLIMITED = !/^(0|false|off|no)$/i.test(String(process.env.SHOWCASE_UNLIMITED ?? '1'))
 const WEB_TEXT_MAX = 500
 const WEB_HISTORY_TURNS = 6
 const WEB_MAX_SID = 240
@@ -259,8 +263,9 @@ function webQuota(ip) {
   }
 }
 
-/** 这个人还能聊几句：全站剩的和他自己剩的取小 */
+/** 这个人还能聊几句：全站剩的和他自己剩的取小；不限流时返回 -1 给前端显示「不限量」 */
 function leftFor(ip) {
+  if (WEB_UNLIMITED) return -1
   const all = Math.max(0, WEB_PER_DAY - WEB_MEM.dayN)
   const me = Math.max(0, WEB_PER_IP_DAY - ipDayN(WEB_MEM.ipDay, ip))
   return Math.min(all, me)
@@ -331,14 +336,16 @@ async function transcribeAudio(buf) {
  */
 async function chatTurn({ text, sid, ip, kind = 'text', dur = 0 }) {
   const q = webQuota(ip)
-  if (q.lastMin >= WEB_PER_MIN) {
-    return { code: 429, body: { error: '说太快了，一分钟最多 ' + WEB_PER_MIN + ' 句' } }
-  }
-  if (q.day >= WEB_PER_DAY) {
-    return { code: 429, body: { error: '今天全站聊够 ' + WEB_PER_DAY + ' 句了，她歇一会儿，明天再来' } }
-  }
-  if (q.ipDay >= WEB_PER_IP_DAY) {
-    return { code: 429, body: { error: '你一个人今天聊了 ' + WEB_PER_IP_DAY + ' 句，给别人留点，明天接着来' } }
+  if (!WEB_UNLIMITED) {
+    if (q.lastMin >= WEB_PER_MIN) {
+      return { code: 429, body: { error: '说太快了，一分钟最多 ' + WEB_PER_MIN + ' 句' } }
+    }
+    if (q.day >= WEB_PER_DAY) {
+      return { code: 429, body: { error: '今天全站聊够 ' + WEB_PER_DAY + ' 句了，她歇一会儿，明天再来' } }
+    }
+    if (q.ipDay >= WEB_PER_IP_DAY) {
+      return { code: 429, body: { error: '你一个人今天聊了 ' + WEB_PER_IP_DAY + ' 句，给别人留点，明天接着来' } }
+    }
   }
   let reply
   try {
@@ -2259,7 +2266,7 @@ async function refreshQuota(){
     const r = await fetch('/api/webchat/ping')
     const j = await r.json().catch(function(){ return {} })
     const wl = document.getElementById('wleft')
-    if(wl && r.ok) wl.textContent = '今天还能聊 ' + j.left + ' 句'
+    if(wl && r.ok) wl.textContent = j.left < 0 ? '随便聊，今天不限量' : '今天还能聊 ' + j.left + ' 句'
   }catch(e){}
 }
 
@@ -2406,7 +2413,7 @@ async function sendVoiceBlob(blob, dur){
     paintTimeline()
     scrollTlBottom()
     setWTip('')
-    if(j.left !== undefined){ const wl = document.getElementById('wleft'); if(wl) wl.textContent = '今天还能聊 ' + j.left + ' 句' }
+    if(j.left !== undefined){ const wl = document.getElementById('wleft'); if(wl) wl.textContent = j.left < 0 ? '随便聊，今天不限量' : '今天还能聊 ' + j.left + ' 句' }
   }catch(e){
     showTyping(false)
     const i = cache.others.indexOf(you)
@@ -2650,14 +2657,16 @@ const server = http.createServer(async (req, res) => {
       if (!asrKey()) return json(res, 503, { error: '这台机器没配语音识别' })
       const ip = clientIp(req)
       const q = webQuota(ip)
-      if (q.day >= WEB_PER_DAY) {
-        return json(res, 429, { error: '今天全站聊够 ' + WEB_PER_DAY + ' 句了，她歇一会儿，明天再来' })
-      }
-      if (q.ipDay >= WEB_PER_IP_DAY) {
-        return json(res, 429, { error: '你一个人今天聊了 ' + WEB_PER_IP_DAY + ' 句，给别人留点，明天接着来' })
-      }
-      if (q.ipVoice >= WEB_VOICE_PER_IP_DAY) {
-        return json(res, 429, { error: '今天语音发够 ' + WEB_VOICE_PER_IP_DAY + ' 条了，打字也一样' })
+      if (!WEB_UNLIMITED) {
+        if (q.day >= WEB_PER_DAY) {
+          return json(res, 429, { error: '今天全站聊够 ' + WEB_PER_DAY + ' 句了，她歇一会儿，明天再来' })
+        }
+        if (q.ipDay >= WEB_PER_IP_DAY) {
+          return json(res, 429, { error: '你一个人今天聊了 ' + WEB_PER_IP_DAY + ' 句，给别人留点，明天接着来' })
+        }
+        if (q.ipVoice >= WEB_VOICE_PER_IP_DAY) {
+          return json(res, 429, { error: '今天语音发够 ' + WEB_VOICE_PER_IP_DAY + ' 条了，打字也一样' })
+        }
       }
       const chunks = []
       let n = 0
