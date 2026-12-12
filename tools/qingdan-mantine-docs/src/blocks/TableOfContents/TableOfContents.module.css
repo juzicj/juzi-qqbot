@@ -16,11 +16,11 @@
 
 .linkActive {
   font-weight: 500;
-  border-left-color: light-dark(var(--mantine-color-blue-6), var(--mantine-color-blue-4));
-  color: light-dark(var(--mantine-color-blue-6), var(--mantine-color-blue-4));
+  border-left-color: light-dark(var(--mantine-color-brand-6), var(--mantine-color-brand-4));
+  color: light-dark(var(--mantine-color-brand-6), var(--mantine-color-brand-4));
 
   &,
   &:hover {
-    background-color: var(--mantine-color-blue-light) !important;
+    background-color: var(--mantine-color-brand-light) !important;
   }
 }

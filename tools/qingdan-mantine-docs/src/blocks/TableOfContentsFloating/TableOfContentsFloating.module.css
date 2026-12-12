@@ -23,12 +23,12 @@
 
 .linkActive {
   font-weight: 500;
-  color: light-dark(var(--mantine-color-blue-7), var(--mantine-color-blue-4));
+  color: light-dark(var(--mantine-color-brand-7), var(--mantine-color-brand-4));
 }
 
 .indicator {
   transition: transform 150ms ease;
-  border: 2px solid light-dark(var(--mantine-color-blue-7), var(--mantine-color-blue-4));
+  border: 2px solid light-dark(var(--mantine-color-brand-7), var(--mantine-color-brand-4));
   background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-7));
   height: var(--indicator-size);
   width: var(--indicator-size);
