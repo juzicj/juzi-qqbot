@@ -139,6 +139,35 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
   writing-mode:vertical-rl;font-family:var(--kai);font-size:14px;letter-spacing:.34em;color:var(--ink3);z-index:2;
 }
 
+
+/* ============ 动效 ============ */
+[data-reveal]{opacity:0;transform:translateY(16px)}
+[data-reveal].in{animation:rise .7s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes rise{to{opacity:1;transform:none}}
+.doc .st{opacity:0;transform:translateY(10px)}
+.doc.in .st{animation:rise .5s cubic-bezier(.2,.7,.3,1) forwards}
+.doc.in .st:nth-child(1){animation-delay:.30s}
+.doc.in .st:nth-child(2){animation-delay:.36s}
+.doc.in .st:nth-child(3){animation-delay:.42s}
+.doc.in .st:nth-child(4){animation-delay:.48s}
+.doc.in .st:nth-child(5){animation-delay:.54s}
+.doc.in .st:nth-child(6){animation-delay:.60s}
+.doc.in .st:nth-child(7){animation-delay:.66s}
+.doc.in .st:nth-child(8){animation-delay:.72s}
+.doc.in .st:nth-child(9){animation-delay:.78s}
+.stat{transition:transform .25s ease,border-color .25s ease}
+.stat:hover{transform:translateY(-3px);border-color:#c9c1b0}
+.btn{transition:transform .18s ease,background-color .18s ease}
+.btn:active{transform:scale(.985)}
+.faq-card,.fitem{transition:transform .25s ease,border-color .25s ease}
+.faq-card:hover,.fitem:hover{transform:translateY(-3px);border-color:#c9c1b0}
+@media (prefers-reduced-motion:reduce){
+  [data-reveal]{opacity:1;transform:none}
+  [data-reveal].in{animation:none}
+  .doc .st{opacity:1;transform:none}
+  .doc.in .st{animation:none}
+  .stat:hover,.faq-card:hover,.fitem:hover,.btn:active{transform:none}
+}
 @media (max-width:900px){
   .hero{grid-template-columns:1fr;gap:28px;padding:36px 0 40px}
   h1{font-size:32px}
@@ -167,56 +196,56 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
 <main>
   <section class="wrap hero">
     <div>
-      <p class="eyebrow">给自由职业者的单页文书</p>
-      <h1>报价、<span class="mark">合同</span>、收款，<br>一个链接发出去。</h1>
-      <p class="lede">给摄影师、设计师、翻译和手艺人。三份文书合成一个能点开的单页，客人填金额、按确认、付款，剩下的归你。</p>
-      <ul class="checks">
+      <p class="eyebrow" data-reveal style="--d:0ms">给自由职业者的单页文书</p>
+      <h1 data-reveal style="--d:90ms">报价、<span class="mark">合同</span>、收款，<br>一个链接发出去。</h1>
+      <p class="lede" data-reveal style="--d:170ms">给摄影师、设计师、翻译和手艺人。三份文书合成一个能点开的单页，客人填金额、按确认、付款，剩下的归你。</p>
+      <ul class="checks" data-reveal style="--d:240ms">
         <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.2l2.1 2.1L11 6.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>无需注册</b> — 客人打开链接就能看、填金额、确认</span></li>
         <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.2l2.1 2.1L11 6.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>导出 PDF 与 CSV</b> — 数据随时带走，专业版还支持整站导出 JSON</span></li>
         <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.2l2.1 2.1L11 6.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>逾期自动提醒</b> — 不必再手动催款，账目自己长出来</span></li>
       </ul>
-      <div class="cta">
+      <div class="cta" data-reveal style="--d:300ms">
         <a class="btn btn-primary btn-lg" href="#price">免费做第一份报价单</a>
         <a class="btn btn-ghost btn-lg" href="#doc">看一份真实报价单</a>
       </div>
     </div>
 
-    <div class="doc" id="doc">
-      <div class="doc-head"><b>报价单</b><span class="num">QU-2026-0412</span></div>
-      <div class="doc-meta"><span><i>甲方</i>海盐影像工作室</span><span><i>项目</i>城市旅拍</span></div>
-      <div class="doc-row"><span>跟拍摄 3 天</span><span>¥12,000</span></div>
-      <div class="doc-row"><span>精修 60 张</span><span>¥2,400</span></div>
-      <div class="doc-row"><span>场地协调</span><span>¥600</span></div>
-      <div class="doc-row"><span>交通</span><span>¥380</span></div>
-      <div class="doc-total"><span>合计</span><b>¥15,380</b></div>
-      <div class="doc-actions">
+    <div class="doc" id="doc" data-reveal style="--d:260ms">
+      <div class="doc-head st"><b>报价单</b><span class="num">QU-2026-0412</span></div>
+      <div class="doc-meta st"><span><i>甲方</i>海盐影像工作室</span><span><i>项目</i>城市旅拍</span></div>
+      <div class="doc-row st"><span>跟拍摄 3 天</span><span>¥12,000</span></div>
+      <div class="doc-row st"><span>精修 60 张</span><span>¥2,400</span></div>
+      <div class="doc-row st"><span>场地协调</span><span>¥600</span></div>
+      <div class="doc-row st"><span>交通</span><span>¥380</span></div>
+      <div class="doc-total st"><span>合计</span><b data-count="15380" data-prefix="¥">¥15,380</b></div>
+      <div class="doc-actions st">
         <button class="btn btn-ghost" style="padding:6px 14px;font-size:13px" type="button">下载 PDF</button>
         <button class="btn btn-primary" style="padding:6px 14px;font-size:13px" type="button">接受报价</button>
       </div>
-      <span class="chip">逾期 3 日自动提醒</span>
+      <span class="chip st">逾期 3 日自动提醒</span>
     </div>
   </section>
 
   <section class="wrap"><div class="stats">
-    <div class="stat">
+    <div class="stat" data-reveal style="--d:0ms">
       <div class="row"><span class="lbl">本月已收款</span><span class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="4" y="2.5" width="12" height="15" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M7 7h6M7 10h6M7 13h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span></div>
-      <div class="v num">¥86,400</div>
+      <div class="v num" data-count="86400" data-prefix="¥">¥86,400</div>
       <div class="d up"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 9l4-4 4 4M7 5v6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>18%</div>
       <div class="foot">较上月同期</div>
     </div>
-    <div class="stat">
+    <div class="stat" data-reveal style="--d:0ms">
       <div class="row"><span class="lbl">待收款</span><span class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.4"/><path d="M10 5.5v9M12.8 8.2c-.6-.8-1.7-1.2-2.8-1.2-1.6 0-2.6.9-2.6 2s1 1.7 2.6 2c1.6.3 2.8 1 2.8 2.2 0 1.1-1 2-2.7 2-1.2 0-2.3-.5-2.9-1.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span></div>
-      <div class="v num">¥32,100</div>
+      <div class="v num" data-count="32100" data-prefix="¥">¥32,100</div>
       <div class="d down"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5l4 4 4-4M7 9V3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>6%</div>
       <div class="foot">最久一份已等 11 天</div>
     </div>
-    <div class="stat">
+    <div class="stat" data-reveal style="--d:0ms">
       <div class="row"><span class="lbl">待确认报价单</span><span class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M6 3.5h8a1 1 0 011 1v11l-5-3-5 3v-11a1 1 0 011-1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span></div>
       <div class="v num">7</div>
       <div class="d up">平均 4 份等你确认</div>
       <div class="foot">合计 ¥58,400</div>
     </div>
-    <div class="stat">
+    <div class="stat" data-reveal style="--d:0ms">
       <div class="row"><span class="lbl">平均回款天数</span><span class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9.5" r="6.5" stroke="currentColor" stroke-width="1.4"/><path d="M9 5.5v4l2.5 1.8M14 5v3h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span></div>
       <div class="v num">5 天</div>
       <div class="d up"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 9l4-4 4 4M7 5v6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>快 16 天</div>
@@ -224,29 +253,29 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
     </div>
   </div></section>
 
-  <section class="wrap features" id="how">
+  <section class="wrap features" id="how" data-reveal>
     <div class="fcol">
       <h2>它替你干的，<br>是这三件事</h2>
       <p>不是一个大而全的工作台。报价、合同、收款，各自独立，谁也不挡着谁。</p>
       <a class="btn btn-primary" href="#price">免费做第一份报价单</a>
     </div>
     <div class="fgrid">
-      <div class="fitem">
+      <div class="fitem" data-reveal>
         <div class="ico"><svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="1.4"><path d="M4 3.5h8l4 4v9a1 1 0 01-1 1H4a1 1 0 01-1-1v-12a1 1 0 011-1z" stroke-linejoin="round"/><path d="M12 3.5v4h4M6.5 11h7M6.5 14h5" stroke-linecap="round"/></svg></div>
         <h4>01 报价单</h4>
         <p>客户自己填金额和日期，你定的版式一个字不会乱。改一次价格，全套模板跟着变。</p>
       </div>
-      <div class="fitem">
+      <div class="fitem" data-reveal>
         <div class="ico"><svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="1.4"><rect x="4" y="2.5" width="12" height="15" rx="2"/><path d="M7.5 7h5M7.5 10h5M7.5 13h3" stroke-linecap="round"/></svg></div>
         <h4>02 合同</h4>
         <p>报价确认就生成对应条款，签署记录和版本留在同一条时间线上，客户改了什么你看得见。</p>
       </div>
-      <div class="fitem">
+      <div class="fitem" data-reveal>
         <div class="ico"><svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="1.4"><path d="M3 6.5h14v9a1 1 0 01-1 1H4a1 1 0 01-1-1v-9z"/><path d="M3 6.5L10 2l7 4.5M10 9v4" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
         <h4>03 收款</h4>
         <p>微信、支付宝、对公转账三种方式，客户点「已付」自动核销，超期自动提醒，账目自己长出来。</p>
       </div>
-      <div class="fitem">
+      <div class="fitem" data-reveal>
         <div class="ico"><svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="1.4"><path d="M10 2.5l6 3v5c0 4-2.6 6.4-6 7.4-3.4-1-6-3.4-6-7.4v-5l6-3z" stroke-linejoin="round"/><path d="M7.4 9.8l1.9 1.9 3.4-3.6" stroke-linecap="round"/></svg></div>
         <h4>数据随时能带走</h4>
         <p>导出 PDF 与 CSV，专业版还支持整站导出 JSON。换系统、改工具，都不带得走你的东西。</p>
@@ -254,7 +283,7 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
     </div>
   </section>
 
-  <section class="wrap pricing" id="price">
+  <section class="wrap pricing" id="price" data-reveal style="--d:80ms">
     <h2 style="font-family:var(--serif);font-size:32px;font-weight:700;letter-spacing:-.01em;margin-bottom:8px">价格</h2>
     <p class="muted" style="margin-bottom:20px">先用免费版做完一份报价单，再决定要不要继续。</p>
     <table class="ptable">
@@ -267,7 +296,7 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
     </table>
   </section>
 
-  <section class="wrap faq" id="faq">
+  <section class="wrap faq" id="faq" data-reveal style="--d:80ms">
     <div class="faq-head">
       <h2>常见问题</h2>
       <span class="faq-ghost">FAQ</span>
@@ -278,14 +307,14 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
       </div>
     </div>
     <div class="faq-grid">
-      <div class="faq-card"><b>轻单和 Word 模板有什么区别？</b><p>Word 模板是个文件，发出去之后你就失去了控制权：客户改了金额、你不知道他有没有打开。轻单里的报价是一个链接，所有改动和确认都留在你这边。</p></div>
-      <div class="faq-card"><b>可以先免费用着吗？</b><p>可以。免费版每月 3 份报价单，长期有效，不需要绑卡，也不需要注册。</p></div>
-      <div class="faq-card"><b>客户需要注册账号吗？</b><p>不需要。客人打开链接就能看、填金额、确认，全程无账号。逾期 3 日我们替你提醒。</p></div>
+      <div class="faq-card" data-reveal><b>轻单和 Word 模板有什么区别？</b><p>Word 模板是个文件，发出去之后你就失去了控制权：客户改了金额、你不知道他有没有打开。轻单里的报价是一个链接，所有改动和确认都留在你这边。</p></div>
+      <div class="faq-card" data-reveal><b>可以先免费用着吗？</b><p>可以。免费版每月 3 份报价单，长期有效，不需要绑卡，也不需要注册。</p></div>
+      <div class="faq-card" data-reveal><b>客户需要注册账号吗？</b><p>不需要。客人打开链接就能看、填金额、确认，全程无账号。逾期 3 日我们替你提醒。</p></div>
     </div>
   </section>
 </main>
 
-<footer><div class="wrap foot-in">
+<footer data-reveal><div class="wrap foot-in">
   <div class="brandmark"><b>轻单</b><span>Qingdan</span></div>
   <div class="fl">
     <a href="#how">怎么用</a><a href="#price">价格</a><a href="#faq">常见问题</a>
@@ -293,5 +322,49 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
   </div>
   <div>杭州</div>
 </div></footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var els = document.querySelectorAll('[data-reveal]');
+  if (reduce || !('IntersectionObserver' in window)) {
+    for (var i = 0; i < els.length; i++) els[i].classList.add('in');
+  } else {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (!e.isIntersecting) return;
+        e.target.classList.add('in');
+        io.unobserve(e.target);
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    for (var j = 0; j < els.length; j++) io.observe(els[j]);
+  }
+
+  // 数字从 0 数上来
+  var counters = document.querySelectorAll('[data-count]');
+  function run(el){
+    var to = parseFloat(el.getAttribute('data-count'));
+    var prefix = el.getAttribute('data-prefix') || '';
+    var dur = 1100, t0 = null;
+    function frame(t){
+      if (!t0) t0 = t;
+      var p = Math.min((t - t0) / dur, 1);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = prefix + Math.round(to * eased).toLocaleString('en-US');
+      if (p < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  if (reduce || !('IntersectionObserver' in window)) return;
+  var io2 = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if (!e.isIntersecting) return;
+      run(e.target);
+      io2.unobserve(e.target);
+    });
+  }, { threshold: 0.6 });
+  for (var k = 0; k < counters.length; k++) io2.observe(counters[k]);
+})();
+</script>
 </body>
 </html>
