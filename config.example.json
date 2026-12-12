@@ -11,7 +11,7 @@
     ]
   },
   "dsh": {
-    "node": "",
+    "node": "node",
     "bin": "dsh/node_modules/@deepseek-ai/dsh/lib/bin.js",
     "profile": "headless",
     "home": "dsh-home",

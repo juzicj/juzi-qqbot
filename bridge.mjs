@@ -140,7 +140,12 @@ const cfg = {
   selfIds: Array.isArray(config.onebot?.selfIds) ? config.onebot.selfIds.map(String) : [],
   },
   dsh: {
-    node: config.dsh?.node ?? process.execPath,
+    // 2026-12-12：原来用 ?? 兜底，但 ?? 只管 null/undefined，管不住空字符串。
+    // 服务器迁移时抄了模板，dsh.node 正好是空的 —— ?? 原样放过，
+    // 于是 spawn('') 抛「The argument 'file' cannot be empty」，
+    // 做梦/夜间日志/每日总结/预测/自动发动态五个功能全哑，而聊天走裸 API 一切正常，
+    // 所以完全看不出来。改成 ||，空串也退回 process.execPath（桥自己那个 node）。
+    node: config.dsh?.node || process.execPath,
     bin: config.dsh?.bin ?? '',
     profile: config.dsh?.profile ?? 'headless',
     home: config.dsh?.home ?? path.join(ROOT, 'dsh-home'),
@@ -2004,6 +2009,11 @@ async function runReply(task, key, sessionId) {
   return runDsh(task, sessionId)
 }
 async function runDsh(task, sessionId) {
+  // 2026-12-12：dsh.node 已经在配置解析那层用 || 兜底到 process.execPath 了，
+  // 这里再查一遍真正兜不住的：bin 没配（spawn 会拿空脚本名去跑，报的还是天书）。
+  if (!cfg.dsh.bin) {
+    throw new Error('配置缺 dsh.bin，dsh 回退不可用：在 config.json 里填 dsh 入口脚本路径')
+  }
   const runDir = path.join(RUNS_DIR, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
   await fsp.mkdir(runDir, { recursive: true })
   const outPath = path.join(runDir, 'stdout.jsonl')
