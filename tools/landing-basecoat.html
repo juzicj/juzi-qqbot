@@ -75,6 +75,19 @@ a{color:inherit;text-decoration:none}
 [data-reveal]{opacity:0;transform:translateY(12px)}
 [data-reveal].in{animation:rise .4s var(--ease) forwards}
 .w{display:inline-block;opacity:0;transform:translateY(16px);animation:rise .42s var(--ease) forwards;animation-delay:var(--d,0ms)}
+.w-mask{display:inline-block;overflow:hidden;vertical-align:bottom}
+.has-motion .w{animation:none;opacity:1;transform:none}
+.has-motion .marquee .track{animation:none}
+/* 客户滚动条：内容是真实客户名，承载社交证明 */
+.proof{border-bottom:1px solid var(--border);padding-block:var(--s7) var(--s8)}
+.proof-label{font-size:var(--t-xs);letter-spacing:.14em;text-transform:uppercase;color:var(--muted-foreground);margin-bottom:var(--s5)}
+.marquee{overflow:hidden;position:relative;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.marquee .track{display:flex;width:max-content;gap:var(--s9);will-change:transform}
+.marquee span{font-family:var(--font-heading);font-size:var(--t-2xl);color:var(--ink);white-space:nowrap}
+.marquee span em{font-style:normal;font-family:var(--font-sans);font-size:var(--t-sm);color:var(--muted-foreground);margin-left:var(--s2)}
+.marquee:hover .track{animation-play-state:paused}
+@keyframes slide{to{transform:translateX(-50%)}}
+.marquee .track{animation:slide 34s linear infinite}
 .doc .st{opacity:0;transform:translateY(8px)}
 .doc.in .st{animation:rise .38s var(--ease) forwards}
 .doc.in .st:nth-child(1){animation-delay:.24s}
@@ -106,7 +119,7 @@ table.price tbody tr.in{animation:rise .36s var(--ease) forwards;animation-delay
 .checks li{display:flex;gap:10px;align-items:flex-start;margin-bottom:var(--s2);font-size:var(--t-md);color:var(--secondary-foreground)}
 .checks .lic{color:var(--primary);margin-top:5px}
 @media (prefers-reduced-motion:reduce){
-  [data-reveal],[data-reveal].in,.w,.doc .st,.doc.in .st,table.price tbody tr,table.price tbody tr.in{opacity:1!important;transform:none!important;animation:none!important}
+  [data-reveal],[data-reveal].in,.w,.w-mask .w,.doc .st,.doc.in .st,table.price tbody tr,table.price tbody tr.in{opacity:1!important;transform:none!important;animation:none!important}
   .progress-bar{display:none}
   .btn:hover,.stat:hover,.feature:hover .feature-ico{transform:none}
 }
@@ -228,7 +241,7 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
   <section class="page hero">
     <div>
       <p class="eyebrow" data-reveal>给自由职业者的单页文书</p>
-      <h1><span class="w" style="--d:60ms">报价、</span><span class="w mark" style="--d:120ms">合同</span><span class="w" style="--d:180ms">、收款，</span><br><span class="w" style="--d:240ms">一个链接发出去。</span></h1>
+      <h1><span class="w-mask"><span class="w">报价、</span></span><span class="w-mask"><span class="w mark">合同</span></span><span class="w-mask"><span class="w">、收款，</span></span><br><span class="w-mask"><span class="w">一个链接发出去。</span></span></h1>
       <p class="lede" data-reveal style="--d:300ms">给摄影师、设计师、翻译和手艺人。三份文书合成一个能点开的单页，客人填金额、按确认、付款，剩下的归你。</p>
       <ul class="checks" data-reveal style="--d:360ms">
         <li><i data-lucide="circle-check" class="lic"></i><span><b>无需注册</b> — 客人打开链接就能看、填金额、确认</span></li>
@@ -302,7 +315,23 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
     </div>
   </div></div></section>
 
-  <section class="page sec features" id="how">
+  <section class="proof" id="proof">
+  <div class="page"><p class="proof-label">他们用轻单做这些</p></div>
+  <div class="marquee" data-marquee>
+    <div class="track">
+      <span>海盐影像工作室<em>城市旅拍</em></span>
+      <span>拾贰咖啡<em>品牌视觉</em></span>
+      <span>木白出版<em>书籍装帧</em></span>
+      <span>三日影像<em>视频剪辑</em></span>
+      <span>南山良品<em>电商详情页</em></span>
+      <span>街角烘焙<em>菜单设计</em></span>
+      <span>野草工作室<em>平面设计</em></span>
+      <span>阿柯<em>婚礼跟拍</em></span>
+    </div>
+  </div>
+</section>
+
+<section class="page sec features" id="how">
     <div>
       <h2 data-reveal>它替你干的，<br>是这三件事</h2>
       <p class="note" data-reveal style="--d:80ms">不是一个大而全的工作台。报价、合同、收款，各自独立，谁也不挡着谁。</p>
@@ -379,10 +408,27 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
 <button class="top-btn btn btn-quiet" id="topBtn" type="button"><i data-lucide="arrow-up" class="lic"></i>回到顶部</button>
 
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<!-- 动画引擎：Motion（motion.dev）—— Inspira UI 的动效同源引擎，MIT 许可 -->
+<script src="https://cdn.jsdelivr.net/npm/motion@12/dist/motion.js"></script>
 <script>
 (function(){
   if (window.lucide) lucide.createIcons();
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var M = window.Motion;
+  var EASE = [0.22, 1, 0.36, 1];
+  if (M && !reduce) document.documentElement.classList.add('has-motion');
+
+  // 逐词遮罩揭示（text-scroll-reveal 的做法：字从下方带遮罩滑出）
+  var words = document.querySelectorAll('.w-mask .w');
+  if (words.length && M && !reduce) {
+    M.animate(words, { y: ['112%', '0%'], opacity: [0, 1] }, { delay: M.stagger(0.075), duration: 0.72, ease: EASE });
+  }
+
+  // 客户滚动条（内容承载社交证明，hover 暂停）
+  var track = document.querySelector('.marquee .track');
+  if (track && M && !reduce) {
+    M.animate(track, { x: ['0%', '-50%'] }, { duration: 34, ease: 'linear', repeat: Infinity });
+  }
 
   var els = document.querySelectorAll('[data-reveal]');
   if (reduce || !('IntersectionObserver' in window)) {
@@ -418,6 +464,16 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
     var to = parseFloat(el.getAttribute('data-count'));
     var prefix = el.getAttribute('data-prefix') || '';
     var suffix = el.getAttribute('data-suffix') || '';
+    if (M && !reduce) {
+      M.animate(0, to, {
+        duration: 0.9,
+        ease: EASE,
+        onUpdate: function (v) {
+          el.textContent = prefix + Math.round(v).toLocaleString('en-US') + suffix;
+        },
+      });
+      return;
+    }
     var dur = 900, t0 = null;
     function frame(t){
       if (!t0) t0 = t;
