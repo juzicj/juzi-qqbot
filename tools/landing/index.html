@@ -169,6 +169,55 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
   .doc.in .st{animation:none}
   .stat:hover,.faq-card:hover,.fitem:hover,.btn:active{transform:none}
 }
+
+/* ============ 动效（十二层） ============ */
+@keyframes rise{to{opacity:1;transform:none}}
+@keyframes drift{from{transform:translateX(-8px)}to{transform:translateX(10px)}}
+@media (prefers-reduced-motion:reduce){
+  [data-reveal]{opacity:1;transform:none}
+  [data-reveal].in{animation:none}
+  .w{opacity:1;transform:none;animation:none}
+  .doc .st{opacity:1;transform:none}
+  .doc.in .st{animation:none}
+  table.price tbody tr{opacity:1;transform:none}
+  table.price tbody tr.in{animation:none}
+  .faq-ghost{animation:none}
+  .progress-bar{display:none}
+  .stat:hover,.faq-card:hover,.fitem:hover,.btn:hover,.btn:active,.fitem:hover .ico{transform:none}
+}
+
+/* 1 顶部阅读进度条 */
+.progress-bar{position:fixed;top:0;left:0;height:3px;width:0;background:var(--brand);z-index:70;transition:width .08s linear}
+/* 2 导航吸顶 + 滚动后变实底 */
+.nav{position:sticky;top:0;z-index:60;background:var(--bg);transition:background-color .3s ease,border-color .3s ease}
+.nav.stuck{background:var(--surface);border-bottom-color:#cdc5b4}
+/* 3 标题逐词入场 */
+.w{display:inline-block;opacity:0;transform:translateY(20px);animation:rise .8s cubic-bezier(.2,.7,.3,1) forwards;animation-delay:var(--d,0ms)}
+/* 4 hero 报价单随滚动轻微视差 */
+.doc-wrap{will-change:transform}
+/* 5 数字上数时的高亮 */
+.stat .v{transition:color .35s ease}
+.stat .v.counting{color:var(--brand)}
+/* 6 功能图标 hover 微动 */
+.fitem .ico{transition:transform .3s cubic-bezier(.2,.7,.3,1)}
+.fitem:hover .ico{transform:scale(1.06) rotate(-4deg)}
+/* 7 按钮 hover / active */
+.btn{transition:transform .18s ease,background-color .18s ease,border-color .18s ease,color .18s ease}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:scale(.985)}
+/* 8 价格表行错峰入场 */
+table.price tbody tr{opacity:0;transform:translateY(12px)}
+table.price tbody tr.in{animation:rise .5s cubic-bezier(.2,.7,.3,1) forwards;animation-delay:var(--d,0ms)}
+/* 9 FAQ 巨型淡字缓慢漂移 */
+.faq-ghost{animation:drift 38s ease-in-out infinite alternate}
+/* 10 回到顶部 */
+.top-btn{position:fixed;right:24px;bottom:24px;z-index:55;opacity:0;pointer-events:none;transform:translateY(12px);transition:opacity .3s ease,transform .3s ease}
+.top-btn.show{opacity:1;pointer-events:auto;transform:none}
+/* 11 卡片 hover */
+.faq-card,.fitem,.stat{transition:transform .25s ease,border-color .25s ease,background-color .25s ease}
+/* 12 勾选图标 hover 轻移 */
+.checks svg{transition:transform .25s cubic-bezier(.2,.7,.3,1)}
+.checks li:hover svg{transform:translateX(3px)}
 @media (max-width:900px){
   .hero{grid-template-columns:1fr;gap:28px;padding:36px 0 40px}
   h1{font-size:32px}
@@ -184,9 +233,10 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
 </style>
 </head>
 <body>
+<div class="progress-bar" id="pb"></div>
 <p class="edge-note">轻单 Qingdan · 报价 · 合同 · 收款</p>
 
-<nav class="nav"><div class="wrap in">
+<nav class="nav" id="nav"><div class="wrap in">
   <div class="brandmark"><b>轻单</b><span>Qingdan</span></div>
   <div class="navlinks">
     <a href="#how">怎么用</a><a href="#price">价格</a><a href="#faq">问题</a>
@@ -198,7 +248,7 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
   <section class="wrap hero">
     <div>
       <p class="eyebrow" data-reveal style="--d:0ms">给自由职业者的单页文书</p>
-      <h1 data-reveal style="--d:90ms">报价、<span class="mark">合同</span>、收款，<br>一个链接发出去。</h1>
+      <h1><span class="w" style="--d:80ms">报价、</span><span class="w mark" style="--d:150ms">合同</span><span class="w" style="--d:220ms">、收款，</span><br><span class="w" style="--d:290ms">一个链接发出去。</span></h1>
       <p class="lede" data-reveal style="--d:170ms">给摄影师、设计师、翻译和手艺人。三份文书合成一个能点开的单页，客人填金额、按确认、付款，剩下的归你。</p>
       <ul class="checks" data-reveal style="--d:240ms">
         <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.2l2.1 2.1L11 6.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>无需注册</b> — 客人打开链接就能看、填金额、确认</span></li>
@@ -234,19 +284,19 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
       <div class="d up"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 9l4-4 4 4M7 5v6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>18%</div>
       <div class="foot">较上月同期</div>
     </div>
-    <div class="stat" data-reveal style="--d:0ms">
+    <div class="stat" data-reveal style="--d:90ms">
       <div class="row"><span class="lbl">待收款</span><span class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.4"/><path d="M10 5.5v9M12.8 8.2c-.6-.8-1.7-1.2-2.8-1.2-1.6 0-2.6.9-2.6 2s1 1.7 2.6 2c1.6.3 2.8 1 2.8 2.2 0 1.1-1 2-2.7 2-1.2 0-2.3-.5-2.9-1.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span></div>
       <div class="v num" data-count="32100" data-prefix="¥">¥32,100</div>
       <div class="d down"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5l4 4 4-4M7 9V3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>6%</div>
       <div class="foot">最久一份已等 11 天</div>
     </div>
-    <div class="stat" data-reveal style="--d:0ms">
+    <div class="stat" data-reveal style="--d:180ms">
       <div class="row"><span class="lbl">待确认报价单</span><span class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M6 3.5h8a1 1 0 011 1v11l-5-3-5 3v-11a1 1 0 011-1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span></div>
       <div class="v num">7</div>
       <div class="d up">平均 4 份等你确认</div>
       <div class="foot">合计 ¥58,400</div>
     </div>
-    <div class="stat" data-reveal style="--d:0ms">
+    <div class="stat" data-reveal style="--d:270ms">
       <div class="row"><span class="lbl">平均回款天数</span><span class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9.5" r="6.5" stroke="currentColor" stroke-width="1.4"/><path d="M9 5.5v4l2.5 1.8M14 5v3h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span></div>
       <div class="v num">5 天</div>
       <div class="d up"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 9l4-4 4 4M7 5v6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>快 16 天</div>
@@ -289,7 +339,7 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
     <p class="muted" style="margin-bottom:20px">先用免费版做完一份报价单，再决定要不要继续。</p>
     <table class="ptable">
       <thead><tr><th style="width:26%">档位</th><th>包含</th><th style="text-align:right">价格</th></tr></thead>
-      <tbody>
+      <tbody id="priceRows">
         <tr><td><span class="plan">免费</span><span class="for">一个人的起步</span></td><td class="muted">每月 3 份报价单、1 套模板、PDF 导出</td><td class="price num">¥0</td></tr>
         <tr><td><span class="plan">专业<span class="tag">推荐</span></span><span class="for">稳定接单的单人</span></td><td class="muted">无限报价与合同、电子签、逾期提醒、模板库</td><td class="price num">¥39<small>每月</small></td></tr>
         <tr><td><span class="plan">工作室</span><span class="for">两到三人的小团队</span></td><td class="muted">3 个成员、品牌样式、账目看板、优先支持</td><td class="price num">¥99<small>每月</small></td></tr>
@@ -308,9 +358,9 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
       </div>
     </div>
     <div class="faq-grid">
-      <div class="faq-card" data-reveal><b>轻单和 Word 模板有什么区别？</b><p>Word 模板是个文件，发出去之后你就失去了控制权：客户改了金额、你不知道他有没有打开。轻单里的报价是一个链接，所有改动和确认都留在你这边。</p></div>
-      <div class="faq-card" data-reveal><b>可以先免费用着吗？</b><p>可以。免费版每月 3 份报价单，长期有效，不需要绑卡，也不需要注册。</p></div>
-      <div class="faq-card" data-reveal><b>客户需要注册账号吗？</b><p>不需要。客人打开链接就能看、填金额、确认，全程无账号。逾期 3 日我们替你提醒。</p></div>
+      <div class="faq-card" data-reveal style="--d:0ms"><b>轻单和 Word 模板有什么区别？</b><p>Word 模板是个文件，发出去之后你就失去了控制权：客户改了金额、你不知道他有没有打开。轻单里的报价是一个链接，所有改动和确认都留在你这边。</p></div>
+      <div class="faq-card" data-reveal style="--d:90ms"><b>可以先免费用着吗？</b><p>可以。免费版每月 3 份报价单，长期有效，不需要绑卡，也不需要注册。</p></div>
+      <div class="faq-card" data-reveal style="--d:180ms"><b>客户需要注册账号吗？</b><p>不需要。客人打开链接就能看、填金额、确认，全程无账号。逾期 3 日我们替你提醒。</p></div>
     </div>
   </section>
 </main>
@@ -365,6 +415,100 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 44px}
     });
   }, { threshold: 0.6 });
   for (var k = 0; k < counters.length; k++) io2.observe(counters[k]);
+})();
+</script>
+<button class="top-btn btn btn-ghost" id="topBtn" type="button">回到顶部</button>
+
+<script>
+(function(){
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 入场编排 + 滚动揭示
+  var els = document.querySelectorAll('[data-reveal]');
+  if (reduce || !('IntersectionObserver' in window)) {
+    for (var i = 0; i < els.length; i++) els[i].classList.add('in');
+  } else {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (!e.isIntersecting) return;
+        e.target.classList.add('in');
+        io.unobserve(e.target);
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    for (var j = 0; j < els.length; j++) io.observe(els[j]);
+  }
+
+  // 价格表行错峰
+  var rows = document.querySelectorAll('#priceRows tr');
+  for (var r = 0; r < rows.length; r++) rows[r].style.setProperty('--d', (r * 90) + 'ms');
+  if (reduce || !('IntersectionObserver' in window)) {
+    for (var r2 = 0; r2 < rows.length; r2++) rows[r2].classList.add('in');
+  } else {
+    var ioR = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (!e.isIntersecting) return;
+        e.target.classList.add('in');
+        ioR.unobserve(e.target);
+      });
+    }, { threshold: 0.2 });
+    for (var r3 = 0; r3 < rows.length; r3++) ioR.observe(rows[r3]);
+  }
+
+  // 数字从 0 数上来（带一次高亮）
+  var counters = document.querySelectorAll('[data-count]');
+  function run(el){
+    var to = parseFloat(el.getAttribute('data-count'));
+    var prefix = el.getAttribute('data-prefix') || '';
+    var dur = 1100, t0 = null;
+    el.classList.add('counting');
+    function frame(t){
+      if (!t0) t0 = t;
+      var p = Math.min((t - t0) / dur, 1);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = prefix + Math.round(to * eased).toLocaleString('en-US');
+      if (p < 1) requestAnimationFrame(frame);
+      else el.classList.remove('counting');
+    }
+    requestAnimationFrame(frame);
+  }
+  if (!reduce && 'IntersectionObserver' in window) {
+    var io2 = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (!e.isIntersecting) return;
+        run(e.target);
+        io2.unobserve(e.target);
+      });
+    }, { threshold: 0.6 });
+    for (var k = 0; k < counters.length; k++) io2.observe(counters[k]);
+  }
+
+  // 进度条 / 吸顶导航 / 回到顶部 / 报价单视差
+  var pb = document.getElementById('pb');
+  var nav = document.getElementById('nav');
+  var topBtn = document.getElementById('topBtn');
+  var docWrap = document.querySelector('.doc-wrap');
+  var ticking = false;
+  function onScroll(){
+    var y = window.scrollY || 0;
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    if (pb) pb.style.width = (h > 0 ? Math.min(100, (y / h) * 100) : 0) + '%';
+    if (nav) nav.classList.toggle('stuck', y > 80);
+    if (topBtn) topBtn.classList.toggle('show', y > 600);
+    if (docWrap) {
+      if (y < 700) docWrap.style.transform = 'translate3d(0,' + (y * 0.05).toFixed(1) + 'px,0)';
+      else docWrap.style.transform = '';
+    }
+    ticking = false;
+  }
+  window.addEventListener('scroll', function(){
+    if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
+  }, { passive: true });
+  onScroll();
+  if (topBtn) {
+    topBtn.addEventListener('click', function(){
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    });
+  }
 })();
 </script>
 </body>
