@@ -1,0 +1,92 @@
+[
+  {
+    "id": 1,
+    "header": "QU-2026-0412",
+    "type": "城市旅拍",
+    "status": "已收款",
+    "target": "15380",
+    "limit": "12000",
+    "reviewer": "海盐影像工作室"
+  },
+  {
+    "id": 2,
+    "header": "QU-2026-0411",
+    "type": "品牌视觉",
+    "status": "待收款",
+    "target": "28000",
+    "limit": "24000",
+    "reviewer": "拾贰咖啡"
+  },
+  {
+    "id": 3,
+    "header": "QU-2026-0410",
+    "type": "婚礼跟拍",
+    "status": "已发送",
+    "target": "8600",
+    "limit": "9000",
+    "reviewer": "阿柯"
+  },
+  {
+    "id": 4,
+    "header": "QU-2026-0409",
+    "type": "平面设计",
+    "status": "待确认",
+    "target": "12400",
+    "limit": "10000",
+    "reviewer": "野草工作室"
+  },
+  {
+    "id": 5,
+    "header": "QU-2026-0408",
+    "type": "书籍装帧",
+    "status": "已收款",
+    "target": "6800",
+    "limit": "6500",
+    "reviewer": "木白出版"
+  },
+  {
+    "id": 6,
+    "header": "QU-2026-0407",
+    "type": "视频剪辑",
+    "status": "逾期",
+    "target": "5200",
+    "limit": "5000",
+    "reviewer": "三日影像"
+  },
+  {
+    "id": 7,
+    "header": "QU-2026-0406",
+    "type": "头像拍摄",
+    "status": "已收款",
+    "target": "3200",
+    "limit": "3000",
+    "reviewer": "林一"
+  },
+  {
+    "id": 8,
+    "header": "QU-2026-0405",
+    "type": "电商详情页",
+    "status": "待确认",
+    "target": "9600",
+    "limit": "8000",
+    "reviewer": "南山良品"
+  },
+  {
+    "id": 9,
+    "header": "QU-2026-0404",
+    "type": "菜单设计",
+    "status": "待收款",
+    "target": "4200",
+    "limit": "4000",
+    "reviewer": "街角烘焙"
+  },
+  {
+    "id": 10,
+    "header": "QU-2026-0403",
+    "type": "产品摄影",
+    "status": "已收款",
+    "target": "19800",
+    "limit": "18000",
+    "reviewer": "青禾家居"
+  }
+]

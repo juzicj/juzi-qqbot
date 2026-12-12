@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ===== token：与落地页同一套 ===== */
+:root {
+  --radius: 0.125rem;                 /* 2px：接近直角 */
+  --background: #f4f1ea;              /* 纸白 */
+  --foreground: #191813;              /* 近黑 */
+  --card: #faf8f2;
+  --card-foreground: #191813;
+  --popover: #faf8f2;
+  --popover-foreground: #191813;
+  --primary: #b23a26;                 /* 唯一强调色：朱红 */
+  --primary-foreground: #ffffff;
+  --secondary: #ece7db;
+  --secondary-foreground: #191813;
+  --muted: #ece7db;
+  --muted-foreground: #6b655a;
+  --accent: #e9e2d4;                  /* 悬停底色（shadcn 语义） */
+  --accent-foreground: #191813;
+  --destructive: #a02c1c;
+  --border: #d8d2c4;
+  --input: #d8d2c4;
+  --ring: #b23a26;
+  --brand: #b23a26;                   /* 本项目的强调色，与库的 accent 区分 */
+  --font-sans: "Noto Sans SC", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-heading: "Noto Serif SC", Georgia, serif;
+  --font-mono: "Roboto Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: calc(var(--radius) - 1px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 2px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --font-sans: var(--font-sans);
+  --font-heading: var(--font-heading);
+  --font-mono: var(--font-mono);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "tnum";
+  }
+  /* 标题用衬线，正文无衬线 —— 与落地页同一套 */
+  h1, h2 { @apply font-heading; }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  /* 表格：只留横线，不要斑马纹、不要卡片包裹 */
+  table { border-collapse: collapse; }
+}
