@@ -57,7 +57,7 @@ nav a:hover{color:var(--ink);border-bottom-color:var(--brand)}
 /* 标题：一句两种字号 + 一个西文斜体签注 */
 h1{font-family:var(--serif);font-size:56px;line-height:1.16;font-weight:700;letter-spacing:-.02em;margin-bottom:16px}
 h1 .l2{display:block;font-size:40px;letter-spacing:-.01em;margin-top:8px}
-h1 .tag-en{display:block;font-family:var(--tag-mono);font-size:14px;font-weight:400;color:var(--ink3);letter-spacing:.08em;text-transform:uppercase;margin-top:12px;white-space:nowrap}
+
 .key{position:relative;white-space:nowrap}
 .edge-note{
   position:fixed;right:max(20px, calc((100vw - 1080px) / 2 - 44px));top:50%;transform:translateY(-50%);
@@ -110,7 +110,7 @@ td.amt{text-align:right;white-space:nowrap}
 
 .sec{padding-block:96px}
 /* 区块标题回到楷体：整页不方正，但主标题统一 */
-.sec h2{font-family:var(--kai);font-size:32px;font-weight:700;letter-spacing:0;margin-bottom:8px}
+.sec h2{font-family:var(--serif);font-size:32px;font-weight:700;letter-spacing:-.01em;margin-bottom:8px}
 .sec .note{color:var(--ink2);font-size:16px;margin-bottom:24px;max-width:38em}
 
 /* 三步：大号朱红编号 */
@@ -124,7 +124,7 @@ td.amt{text-align:right;white-space:nowrap}
 .quote{padding-right:24px}
 .quote+.quote{border-left:1px solid var(--line);padding-left:24px}
 .quote .mark{font-family:var(--serif);font-size:40px;font-weight:700;color:var(--brand);line-height:.8;display:block;margin-bottom:12px}
-.quote p{font-family:var(--kai);font-size:20px;line-height:1.8;margin-bottom:12px}
+.quote p{font-family:var(--serif);font-size:18px;line-height:1.8;margin-bottom:12px}
 .quote .who{font-size:14px;color:var(--ink3)}
 
 table.price{width:100%;border-collapse:collapse;border-top:1px solid var(--ink)}
@@ -155,13 +155,12 @@ footer a:hover{color:var(--ink)}
 
 @media (max-width:820px){
   h1{font-size:32px}
-  h1 .l2{font-size:32px}
   h1 .tag-en{margin-top:8px}
   .lede{font-size:16px}
   nav{display:none}
   .edge-note{display:none}
   .hero{grid-template-columns:1fr;gap:24px;padding-block:48px 48px}
-  .margin-note{display:none}
+
   .doc-2{grid-template-columns:1fr}
   .doc-2>div+div{border-left:none;border-top:1px solid var(--line)}
   .stats{grid-template-columns:1fr}
@@ -210,7 +209,7 @@ footer a:hover{color:var(--ink)}
     <div>
       <p class="eyebrow rise">给自由职业者的单页文书</p>
       <h1 class="rise r1">报价、<span class="key">合同</span>、<span class="key">收款</span>，
-        <span class="l2">一个链接发出去。<span class="tag-en">Invoice &amp; contract, in one link.</span></span>
+        <span class="l2">一个链接发出去。</span>
       </h1>
       <p class="lede rise r2">给摄影师、设计师、翻译和手艺人。三份文书合成一个能点开的单页，客人填金额、按确认、付款，剩下的归你。</p>
       <div class="actions rise r3">
@@ -221,7 +220,7 @@ footer a:hover{color:var(--ink)}
     </div>
 
     <div class="doc-wrap rise r3">
-      <p class="margin-note">↑ 这几行客户自己填</p>
+      
       <div class="doc card" id="doc">
         <div class="doc-head card-header st" style="--d:300ms"><span class="t">报价单</span><span class="n num">QU-2026-0412</span></div>
         <dl class="doc-2 card-content">
