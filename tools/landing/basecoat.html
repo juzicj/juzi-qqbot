@@ -7,139 +7,175 @@
 <meta name="description" content="给摄影师、设计师、翻译和手艺人：三份文书合成一个能点开的单页，客人填金额、按确认、付款。">
 <link rel="preconnect" href="https://fonts.googleapis.cn">
 <link rel="stylesheet" href="https://fonts.googleapis.cn/css2?family=Noto+Serif+SC:wght@500;700&family=Noto+Sans+SC:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/lxgwwenkai-regular.css">
 <!-- 组件库版：Basecoat（shadcn 设计系统的 HTML/CSS 实现，无需 React，CDN 直连） -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/basecoat-nova.cdn.min.css">
 <style>
-/* 主题 token：全部换成这一页自己的设计语言，组件外观随之改变 */
+
+/* ============ 排版层：字体性格 ============ */
 :root{
-  --background:#f4f1ea;
-  --foreground:#191813;
-  --primary:#b23a26;
-  --primary-foreground:#ffffff;
-  --secondary:#ece7db;
-  --secondary-foreground:#191813;
-  --muted:#ece7db;
-  --muted-foreground:#6b655a;
-  --accent:#e9e2d4;
-  --accent-foreground:#191813;
-  --card:#faf8f2;
-  --card-foreground:#191813;
-  --border:#d8d2c4;
-  --input:#d8d2c4;
-  --ring:#b23a26;
-  --radius:2px;
-  --font-sans:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-  --font-heading:"Noto Serif SC",Georgia,serif;
-  --font-mono:"Roboto Mono",ui-monospace,Menlo,Consolas,monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px; --s9:96px;
+  --t-xs:12px; --t-sm:14px; --t-md:16px; --t-lg:18px; --t-xl:24px; --t-2xl:32px; --t-3xl:40px; --t-4xl:56px;
+  --r0:0px; --r1:2px;
+  --bg:#f4f1ea; --surface:#faf8f2; --ink:#191813; --ink2:#4a463f; --ink3:#6b655a;
+  --line:#d8d2c4; --accent:#b23a26;
+  --page:1080px; --measure:680px;
+  --serif:"Noto Serif SC",Georgia,serif;      /* 稳 */
+  --kai:"LXGW WenKai","Kaiti SC",KaiTi,STKaiti,serif;  /* 松：楷体 */
+  --sans:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:"Roboto Mono",ui-monospace,Menlo,Consolas,monospace;
 }
-/* 版式与节奏由这一页定义（与手写版完全一致，便于一比一比较） */
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-sans);font-size:16px;line-height:1.75;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.75;-webkit-font-smoothing:antialiased}
 h1,h2,h3,p{margin:0}
 a{color:inherit;text-decoration:none}
 img{max-width:100%;display:block}
-.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
-.page{max-width:1080px;margin:0 auto;padding:0 16px}
-.measure{max-width:680px;margin:0 auto;padding:0 16px}
-:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.page{max-width:var(--page);margin:0 auto;padding:0 16px}
+.measure{max-width:var(--measure);margin:0 auto;padding:0 16px}
+:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
 
-header{border-bottom:1px solid var(--border)}
+header{border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:baseline;justify-content:space-between;gap:24px;padding-block:24px}
-.logo{font-family:var(--font-heading);font-size:24px;font-weight:700;letter-spacing:.02em}
-.logo span{font-family:var(--font-sans);font-size:12px;font-weight:400;color:var(--muted-foreground);letter-spacing:.18em;margin-left:8px;text-transform:uppercase}
-nav{display:flex;gap:24px;font-size:14px;color:var(--muted-foreground)}
+.logo{font-family:var(--serif);font-size:24px;font-weight:700;letter-spacing:.02em}
+.logo span{font-family:var(--sans);font-size:12px;font-weight:400;color:var(--ink3);letter-spacing:.18em;margin-left:8px;text-transform:uppercase}
+nav{display:flex;gap:24px;font-size:14px;color:var(--ink3)}
 nav a{border-bottom:1px solid transparent;padding-bottom:2px}
-nav a:hover{color:var(--foreground);border-bottom-color:var(--primary)}
+nav a:hover{color:var(--ink);border-bottom-color:var(--brand)}
 
 .hero{display:grid;grid-template-columns:1.04fr .96fr;gap:48px;padding-block:96px 64px;align-items:start}
-.eyebrow{display:flex;align-items:center;gap:12px;font-size:12px;letter-spacing:.2em;color:var(--muted-foreground);text-transform:uppercase;margin-bottom:24px}
-.eyebrow::before{content:"";width:34px;height:1px;background:var(--primary);flex:none}
-h1{font-family:var(--font-heading);font-size:56px;line-height:1.18;font-weight:700;letter-spacing:-.02em;margin-bottom:16px}
-.lede{font-size:18px;color:var(--secondary-foreground);margin-bottom:24px}
+.eyebrow{display:flex;align-items:center;gap:12px;font-size:12px;letter-spacing:.2em;color:var(--ink3);text-transform:uppercase;margin-bottom:24px}
+.eyebrow::before{content:"";width:34px;height:1px;background:var(--brand);flex:none}
+
+/* 标题：同一句里两种性格 —— 衬线打底，楷体收尾 */
+h1{font-size:56px;line-height:1.22;font-weight:700;letter-spacing:-.01em;margin-bottom:16px}
+h1 .ser{font-family:var(--serif);letter-spacing:-.02em}
+h1 .kai{font-family:var(--kai);font-weight:400;letter-spacing:0}
+/* 关键词标记：文字里的名词，视觉上被点名一次 */
+.key{position:relative;white-space:nowrap}
+.key::after{content:"";position:absolute;left:2px;right:2px;bottom:6px;height:3px;background:var(--brand);opacity:.9}
+.lede{font-size:18px;color:var(--ink2);margin-bottom:24px}
 .actions{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-bottom:16px}
-.link-quiet{font-size:16px;color:var(--foreground);border-bottom:1px solid var(--primary);padding-bottom:2px}
-.meta{font-size:14px;color:var(--muted-foreground)}
+.link-quiet{font-size:16px;color:var(--ink);border-bottom:1px solid var(--brand);padding-bottom:2px}
+.meta{font-size:14px;color:var(--ink3)}
 
-/* 报价单：Basecoat 的 card 组件 —— 覆盖库自带的 padding / gap / 圆角 */
-.doc .card{display:block;padding:0;gap:0;border-radius:2px;background:var(--card);color:var(--card-foreground)}
-.doc .card-content{padding:0;display:block}
-.btn{font-size:16px;font-weight:500;padding:12px 24px;border-radius:2px;line-height:1.4}
-.doc .card-header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:16px 24px;border-bottom:1px solid var(--border)}
-.doc .card-title{font-family:var(--font-heading);font-size:18px;font-weight:700;margin:0}
-.doc .card-description{font-size:14px;color:var(--muted-foreground)}
-.doc .card-content{padding:0}
-.doc-2{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--border)}
-.doc-2 > div{padding:16px 24px}
-.doc-2 > div + div{border-left:1px solid var(--border)}
-.doc-2 dt{font-size:12px;letter-spacing:.16em;color:var(--muted-foreground);text-transform:uppercase;margin-bottom:4px}
+/* 报价单实物 */
+.doc{border:1px solid var(--line);border-radius:2px;background:var(--surface)}
+.doc-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:16px 24px;border-bottom:1px solid var(--line)}
+.doc-head .t{font-family:var(--kai);font-size:18px;font-weight:700}
+.doc-head .n{font-size:14px;color:var(--ink3)}
+.doc-2{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+.doc-2>div{padding:16px 24px}
+.doc-2>div+div{border-left:1px solid var(--line)}
+.doc-2 dt{font-size:12px;letter-spacing:.16em;color:var(--ink3);text-transform:uppercase;margin-bottom:4px}
 .doc-2 dd{margin:0;font-size:14px}
-.doc table td,.doc table th{padding:12px 24px}
-.doc table th{font-size:12px;letter-spacing:.14em;color:var(--muted-foreground);text-transform:uppercase;font-weight:400}
-.doc .doc-total{display:flex;justify-content:space-between;align-items:baseline;padding:16px 24px;border-top:1px solid var(--border)}
-.doc .doc-total .l{font-size:14px;color:var(--muted-foreground)}
-.doc .doc-total .v{font-size:32px;font-weight:500}
-.doc .doc-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 24px;margin-top:0;background:var(--muted)}
-.doc .doc-foot small{font-size:12px;color:var(--muted-foreground)}
-.mock-btn{border:1px solid var(--foreground);border-radius:2px;padding:6px 12px;font-size:12px;background:transparent;color:var(--foreground)}
-.mock-btn-strong{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:12px 24px;border-bottom:1px solid var(--line);font-size:14px}
+th{font-size:12px;letter-spacing:.14em;color:var(--ink3);text-transform:uppercase;font-weight:400}
+td.amt{text-align:right;white-space:nowrap}
+.doc-total{display:flex;justify-content:space-between;align-items:baseline;padding:16px 24px;border-bottom:1px solid var(--line)}
+.doc-total .l{font-size:14px;color:var(--ink3)}
+.doc-total .v{font-size:32px;font-weight:500;color:var(--brand)}
+.doc-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 24px;background:var(--bg)}
+.doc-foot small{font-size:12px;color:var(--ink3)}
+.mock-btn{border:1px solid var(--ink);border-radius:2px;padding:6px 12px;font-size:12px;background:transparent;color:var(--ink)}
+.mock-btn-strong{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 
-.band{border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.band{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr)}
 .stat{padding:32px 24px}
-.stat + .stat{border-left:1px solid var(--border)}
+.stat+.stat{border-left:1px solid var(--line)}
 .stat .k{font-size:32px;font-weight:500;letter-spacing:-.01em}
-.stat .k i{font-style:normal;color:var(--muted-foreground);font-weight:400;margin:0 8px}
-.stat .v{font-size:14px;color:var(--muted-foreground);margin-top:4px}
+.stat .k i{font-style:normal;color:var(--ink3);font-weight:400;margin:0 8px}
+.stat .v{font-size:14px;color:var(--ink3);margin-top:4px}
+.stat .k b{font-weight:500;color:var(--brand)}
 
 .sec{padding-block:96px}
-.sec h2{font-family:var(--font-heading);font-size:32px;font-weight:700;letter-spacing:-.01em;margin-bottom:8px}
-.sec .note{color:var(--secondary-foreground);font-size:16px;margin-bottom:24px;max-width:38em}
-.step{display:grid;grid-template-columns:96px 1fr;gap:24px;border-top:1px solid var(--border);padding:24px 0}
-.step .no{font-family:var(--font-mono);font-size:14px;color:var(--primary);letter-spacing:.08em;padding-top:4px}
-.step h3{font-family:var(--font-heading);font-size:24px;font-weight:700;margin-bottom:4px}
-.step p{color:var(--secondary-foreground);max-width:42em}
+.sec h2{font-family:var(--kai);font-size:32px;font-weight:700;letter-spacing:0;margin-bottom:8px}
+.sec .note{color:var(--ink2);font-size:16px;margin-bottom:24px;max-width:38em}
+
+/* 三步：编号下的短线与标题里的关键词标记同形 —— 呼应 */
+.step{display:grid;grid-template-columns:96px 1fr;gap:24px;border-top:1px solid var(--line);padding:24px 0}
+.step .no{font-family:var(--mono);font-size:14px;color:var(--ink3);letter-spacing:.08em;padding-top:6px}
+.step .no::after{content:"";display:block;width:34px;height:3px;background:var(--brand);margin-top:8px}
+.step h3{font-family:var(--kai);font-size:24px;font-weight:700;margin-bottom:4px}
+.step p{color:var(--ink2);max-width:42em}
+
 .quotes{display:grid;grid-template-columns:repeat(3,1fr)}
 .quote{padding-right:24px}
-.quote + .quote{border-left:1px solid var(--border);padding-left:24px}
-.quote p{font-family:var(--font-heading);font-size:18px;line-height:1.7;margin-bottom:12px}
-.quote .who{font-size:14px;color:var(--muted-foreground)}
-table.price{width:100%;border-collapse:collapse;border-top:1px solid var(--foreground)}
-table.price th,table.price td{text-align:left;vertical-align:top;padding:24px 16px;border-bottom:1px solid var(--border)}
-table.price th{font-size:12px;letter-spacing:.16em;color:var(--muted-foreground);text-transform:uppercase;font-weight:400}
-table.price .plan{font-family:var(--font-heading);font-size:18px;font-weight:700;display:block;margin-bottom:4px}
-table.price .for{display:block;font-size:14px;color:var(--muted-foreground);margin-bottom:8px}
-table.price .fee{text-align:right;font-size:24px;white-space:nowrap}
-table.price .fee span{display:block;font-size:12px;color:var(--muted-foreground);margin-top:4px}
-.qa{border-top:1px solid var(--border);margin-top:24px}
-.qa-item{border-bottom:1px solid var(--border);padding:24px 0}
-.qa-item h3{font-size:18px;font-weight:500;margin-bottom:8px}
-.qa-item p{color:var(--secondary-foreground);max-width:46em}
-footer{border-top:1px solid var(--foreground);margin-top:96px;padding-block:24px 64px;font-size:14px;color:var(--muted-foreground)}
-.foot-row{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
-footer a:hover{color:var(--foreground)}
+.quote+.quote{border-left:1px solid var(--line);padding-left:24px}
+.quote p{font-family:var(--kai);font-size:18px;line-height:1.75;margin-bottom:12px}
+.quote .who{font-size:14px;color:var(--ink3)}
 
-.reveal{opacity:0;transform:translateY(10px);animation:rise .7s cubic-bezier(.2,.7,.3,1) forwards}
+table.price{width:100%;border-collapse:collapse;border-top:1px solid var(--ink)}
+table.price th,table.price td{text-align:left;vertical-align:top;padding:24px 16px;border-bottom:1px solid var(--line)}
+table.price th{font-size:12px;letter-spacing:.16em;color:var(--ink3);text-transform:uppercase;font-weight:400}
+table.price .plan{font-family:var(--kai);font-size:18px;font-weight:700;display:block;margin-bottom:4px}
+table.price .for{display:block;font-size:14px;color:var(--ink3);margin-bottom:8px}
+table.price .fee{text-align:right;font-size:24px;white-space:nowrap}
+table.price .fee span{display:block;font-size:12px;color:var(--ink3);margin-top:4px}
+
+.qa{border-top:1px solid var(--line);margin-top:24px}
+.qa-item{border-bottom:1px solid var(--line);padding:24px 0}
+.qa-item h3{font-family:var(--kai);font-size:18px;font-weight:700;margin-bottom:8px}
+.qa-item p{color:var(--ink2);max-width:46em}
+
+footer{border-top:1px solid var(--ink);margin-top:96px;padding-block:24px 64px;font-size:14px;color:var(--ink3)}
+.foot-row{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer a:hover{color:var(--ink)}
+
+/* ============ 动效：主题是「内容正在成形」，每处都承载内容 ============ */
+.st{opacity:0;transform:translateY(8px);animation:drop .55s cubic-bezier(.2,.7,.3,1) forwards;animation-delay:var(--d,0ms)}
+@keyframes drop{to{opacity:1;transform:none}}
+.rise{opacity:0;transform:translateY(10px);animation:drop .7s cubic-bezier(.2,.7,.3,1) forwards}
 .r1{animation-delay:.08s}.r2{animation-delay:.16s}.r3{animation-delay:.24s}
-@keyframes rise{to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.reveal{animation:none;opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .st,.rise{animation:none;opacity:1;transform:none}
+}
+
 @media (max-width:820px){
   h1{font-size:32px}
   .lede{font-size:16px}
   nav{display:none}
   .hero{grid-template-columns:1fr;gap:24px;padding-block:48px 48px}
   .doc-2{grid-template-columns:1fr}
-  .doc-2 > div + div{border-left:none;border-top:1px solid var(--border)}
+  .doc-2>div+div{border-left:none;border-top:1px solid var(--line)}
   .stats{grid-template-columns:1fr}
-  .stat + .stat{border-left:none;border-top:1px solid var(--border);padding-left:0}
+  .stat+.stat{border-left:none;border-top:1px solid var(--line);padding-left:0}
   .step{grid-template-columns:1fr;gap:8px}
   .quotes{grid-template-columns:1fr}
   .quote{padding-right:0}
-  .quote + .quote{border-left:none;border-top:1px solid var(--border);padding:24px 0 0;margin-top:24px}
-  .doc table td,.doc table th{padding:12px 16px}
+  .quote+.quote{border-left:none;border-top:1px solid var(--line);padding:24px 0 0;margin-top:24px}
+  th,td{padding:12px 16px}
   table.price th,table.price td{padding:16px 8px}
   .sec{padding-block:48px}
 }
+
+
+/* ===== 组件库版：Basecoat 的主题 token 接管 ===== */
+:root{
+  --background:#f4f1ea; --foreground:#191813;
+  --primary:#b23a26; --primary-foreground:#ffffff;
+  --secondary:#ece7db; --secondary-foreground:#191813;
+  --muted:#ece7db; --muted-foreground:#6b655a;
+  --accent:#e9e2d4; --accent-foreground:#191813;
+  --brand:#b23a26;
+  --border:#d8d2c4; --input:#d8d2c4; --ring:#b23a26;
+  --card:#faf8f2; --card-foreground:#191813;
+  --radius:2px;
+  --font-sans:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --font-heading:"Noto Serif SC",Georgia,serif;
+  --font-mono:"Roboto Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+/* 库组件的容器修正：Basecoat 的 card 自带 padding/gap、card-footer 自带上边距 */
+.doc.card{display:block;padding:0;gap:0;border-radius:2px;background:var(--card);color:var(--card-foreground)}
+.doc .card-content{padding:0;display:block}
+.doc .card-footer{margin-top:0}
+.doc .card-header{gap:12px}
+/* 库按钮：保留库的结构与行为，只改尺寸 */
+.btn{font-size:16px;font-weight:500;padding:12px 24px;border-radius:2px;line-height:1.4;color:#fff}
+
 </style>
 </head>
 <body>
@@ -151,52 +187,45 @@ footer a:hover{color:var(--foreground)}
 <main id="top">
   <section class="page hero">
     <div>
-      <p class="eyebrow reveal">给自由职业者的单页文书</p>
-      <h1 class="reveal r1">报价、合同、收款，<br>一个链接发出去。</h1>
-      <p class="lede reveal r2">给摄影师、设计师、翻译和手艺人。三份文书合成一个能点开的单页，客人填金额、按确认、付款，剩下的归你。</p>
-      <div class="actions reveal r3">
+      <p class="eyebrow rise">给自由职业者的单页文书</p>
+      <h1 class="rise r1"><span class="ser">报价、<span class="key">合同</span>、<span class="key">收款</span>，</span><br><span class="kai">一个链接发出去。</span></h1>
+      <p class="lede rise r2">给摄影师、设计师、翻译和手艺人。三份文书合成一个能点开的单页，客人填金额、按确认、付款，剩下的归你。</p>
+      <div class="actions rise r3">
         <a class="btn" href="#price">免费做第一份报价单</a>
         <a class="link-quiet" href="#doc">看一份真实报价单</a>
       </div>
       <p class="meta">3,200+ 自由职业者在用 · 无需信用卡 · 杭州</p>
     </div>
 
-    <div class="doc reveal r3" id="doc">
-      <div class="card">
-        <header class="card-header">
-          <h3 class="card-title">报价单</h3>
-          <p class="card-description num">QU-2026-0412</p>
-        </header>
-        <div class="card-content">
-          <dl class="doc-2">
-            <div><dt>甲方</dt><dd>海盐影像工作室</dd></div>
-            <div><dt>项目</dt><dd>城市旅拍 · 3 天跟拍</dd></div>
-          </dl>
-          <table>
-            <thead><tr><th>项目</th><th style="text-align:right">金额</th></tr></thead>
-            <tbody>
-              <tr><td>跟拍摄 3 天</td><td class="num" style="text-align:right">¥12,000</td></tr>
-              <tr><td>精修 60 张</td><td class="num" style="text-align:right">¥2,400</td></tr>
-              <tr><td>场地协调</td><td class="num" style="text-align:right">¥600</td></tr>
-              <tr><td>交通</td><td class="num" style="text-align:right">¥380</td></tr>
-            </tbody>
-          </table>
-          <div class="doc-total"><span class="l">合计</span><span class="v num">¥15,380</span></div>
+    <div class="doc card" id="doc">
+      <div class="doc-head card-header st" style="--d:120ms"><span class="t">报价单</span><span class="n num">QU-2026-0412</span></div>
+      <dl class="doc-2 card-content">
+        <div class="st" style="--d:220ms"><dt>甲方</dt><dd>海盐影像工作室</dd></div>
+        <div class="st" style="--d:280ms"><dt>项目</dt><dd>城市旅拍 · 3 天跟拍</dd></div>
+      </dl>
+      <table class="table">
+        <thead><tr class="st" style="--d:340ms"><th>项目</th><th class="amt">金额</th></tr></thead>
+        <tbody>
+          <tr class="st" style="--d:400ms"><td>跟拍摄 3 天</td><td class="amt num">¥12,000</td></tr>
+          <tr class="st" style="--d:460ms"><td>精修 60 张</td><td class="amt num">¥2,400</td></tr>
+          <tr class="st" style="--d:520ms"><td>场地协调</td><td class="amt num">¥600</td></tr>
+          <tr class="st" style="--d:580ms"><td>交通</td><td class="amt num">¥380</td></tr>
+        </tbody>
+      </table>
+      <div class="doc-total st" style="--d:640ms"><span class="l">合计</span><span class="v num">¥15,380</span></div>
+      <div class="doc-foot card-footer st" style="--d:700ms">
+        <small>逾期 3 日自动提醒</small>
+        <div style="display:flex;gap:8px">
+          <button class="mock-btn" type="button">下载 PDF</button>
+          <button class="mock-btn mock-btn-strong" type="button">接受报价</button>
         </div>
-        <footer class="doc-foot">
-          <small>逾期 3 日自动提醒</small>
-          <div style="display:flex;gap:8px">
-            <button class="mock-btn" type="button">下载 PDF</button>
-            <button class="mock-btn mock-btn-strong" type="button">接受报价</button>
-          </div>
-        </footer>
       </div>
     </div>
   </section>
 
   <section class="band"><div class="page"><div class="stats">
-    <div class="stat"><div class="k num">2.4h <i>→</i> 11min</div><div class="v">平均出一份报价单</div></div>
-    <div class="stat"><div class="k num">21d <i>→</i> 5d</div><div class="v">平均回款周期</div></div>
+    <div class="stat"><div class="k num">2.4h <i>→</i> <b data-to="11" data-unit="min">11min</b></div><div class="v">平均出一份报价单</div></div>
+    <div class="stat"><div class="k num">21d <i>→</i> <b data-to="5" data-unit="d">5d</b></div><div class="v">平均回款周期</div></div>
     <div class="stat"><div class="k num">¥0</div><div class="v">起步，版式自己改</div></div>
   </div></div></section>
 
@@ -246,5 +275,39 @@ footer a:hover{color:var(--foreground)}
   <div>轻单 Qingdan · 杭州 · hello@qingdan.example</div>
   <div><a href="#top">隐私政策</a> · <a href="#top">服务条款</a> · <a href="#top">沪ICP备00000000号</a></div>
 </div></footer>
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 1) 数字带：进入视口时从 0 数到目标值 —— 动效承载的是「数字在变」这件事
+  function countUp(el){
+    var to = parseFloat(el.getAttribute('data-to'));
+    var unit = el.getAttribute('data-unit') || '';
+    var dur = 900, t0 = null;
+    function frame(t){
+      if (!t0) t0 = t;
+      var p = Math.min((t - t0) / dur, 1);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = (to * eased).toFixed(to % 1 ? 1 : 0) + unit;
+      if (p < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  var nums = document.querySelectorAll('[data-to]');
+  if (reduce || !('IntersectionObserver' in window)) {
+    for (var i = 0; i < nums.length; i++) {
+      nums[i].textContent = nums[i].getAttribute('data-to') + (nums[i].getAttribute('data-unit') || '');
+    }
+  } else {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting) { countUp(e.target); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.5 });
+    for (var j = 0; j < nums.length; j++) io.observe(nums[j]);
+  }
+})();
+
+</script>
 </body>
 </html>
