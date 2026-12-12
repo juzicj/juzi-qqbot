@@ -2718,27 +2718,32 @@ const server = http.createServer(async (req, res) => {
       return res.end(lbuf)
     }
 
-    // DASH_ROUTE: 轻单工作台（Vite 构建产物，静态托管，路径白名单）
-    if (req.method === 'GET' && (path === '/dash/' || path.startsWith('/dash/assets/'))) {
-      const drel = path === '/dash/' ? 'index.html' : path.slice('/dash/'.length)
-      if (!/^[a-zA-Z0-9._\/-]+$/.test(drel) || drel.indexOf('..') >= 0) {
-        return json(res, 400, { error: '路径不合法' })
+    // 静态目录托管：/dash/ 与 /mantine/，文件名白名单，不做目录穿越
+    const STATIC_MOUNTS = { '/dash/': 'dashboard', '/mantine/': 'mantine-landing' }
+    if (req.method === 'GET') {
+      for (const prefix of Object.keys(STATIC_MOUNTS)) {
+        if (path !== prefix && !path.startsWith(prefix)) continue
+        const rel = path === prefix ? 'index.html' : path.slice(prefix.length)
+        if (!/^[a-zA-Z0-9._\/-]+$/.test(rel) || rel.indexOf('..') >= 0) {
+          return json(res, 400, { error: '路径不合法' })
+        }
+        const smime = rel.endsWith('.html') ? 'text/html; charset=utf-8'
+          : rel.endsWith('.js') ? 'text/javascript; charset=utf-8'
+          : rel.endsWith('.css') ? 'text/css; charset=utf-8'
+          : rel.endsWith('.svg') ? 'image/svg+xml'
+          : rel.endsWith('.woff2') ? 'font/woff2'
+          : rel.endsWith('.json') ? 'application/json'
+          : 'application/octet-stream'
+        let sbuf
+        try { sbuf = fs.readFileSync(TOOLS_DIR + '/' + STATIC_MOUNTS[prefix] + '/' + rel) }
+        catch { return json(res, 404, { error: '没有这个文件' }) }
+        res.writeHead(200, {
+          'content-type': smime,
+          'content-length': sbuf.length,
+          'cache-control': 'public, max-age=300',
+        })
+        return res.end(sbuf)
       }
-      const dmime = drel.endsWith('.html') ? 'text/html; charset=utf-8'
-        : drel.endsWith('.js') ? 'text/javascript; charset=utf-8'
-        : drel.endsWith('.css') ? 'text/css; charset=utf-8'
-        : drel.endsWith('.svg') ? 'image/svg+xml'
-        : drel.endsWith('.woff2') ? 'font/woff2'
-        : 'application/octet-stream'
-      let dbuf
-      try { dbuf = fs.readFileSync(TOOLS_DIR + '/dashboard/' + drel) }
-      catch { return json(res, 404, { error: '没有这个文件' }) }
-      res.writeHead(200, {
-        'content-type': dmime,
-        'content-length': dbuf.length,
-        'cache-control': 'public, max-age=300',
-      })
-      return res.end(dbuf)
     }
 
     if (req.method === 'GET' && path === '/api/stream') {
