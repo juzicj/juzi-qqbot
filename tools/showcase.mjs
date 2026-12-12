@@ -2719,7 +2719,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // 静态目录托管：/dash/ 与 /mantine/，文件名白名单，不做目录穿越
-    const STATIC_MOUNTS = { '/dash/': 'dashboard', '/mantine/': 'mantine-landing' }
+    const STATIC_MOUNTS = { '/dash/': 'dashboard', '/mantine/': 'mantine-landing', '/mantine-docs/': 'mantine-docs' }
     if (req.method === 'GET') {
       for (const prefix of Object.keys(STATIC_MOUNTS)) {
         if (path !== prefix && !path.startsWith(prefix)) continue
