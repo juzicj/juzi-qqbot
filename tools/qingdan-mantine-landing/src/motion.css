@@ -1,0 +1,192 @@
+/* ============ 动效层：入场编排 / 滚动揭示 / 数字上数 / 悬停反馈 ============ */
+
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+[data-reveal].in {
+  animation: m-rise 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+  animation-delay: var(--d, 0ms);
+}
+
+[data-reveal].done {
+  animation: none;
+  opacity: 1;
+  transform: none;
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+
+@keyframes m-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 表格 / 列表逐条滑入 */
+[data-stagger] {
+  opacity: 0;
+}
+
+[data-stagger].staggered {
+  opacity: 1;
+  transition: opacity 0.45s ease;
+}
+
+.motion-table.staggered tbody tr > td {
+  animation: m-rise 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+/* 卡片 hover 上浮：轻微位移 + 边框加深，不要大阴影 */
+.motion-lift {
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+
+.motion-lift:hover {
+  transform: translateY(-3px);
+  border-color: #c9c1b0;
+}
+
+/* 图标微动 */
+.motion-icon {
+  transition: transform 0.25s ease;
+}
+
+.motion-lift:hover .motion-icon {
+  transform: translateY(-2px);
+}
+
+/* 按钮 hover / active 反馈 */
+.mantine-Button-root {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.18s ease;
+}
+
+.mantine-Button-root:active {
+  transform: scale(0.985);
+}
+
+/* 导航栏滚动后变实底 */
+.motion-header {
+  background: #f4f1ea;
+  border-bottom: 1px solid transparent;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.motion-header.is-scrolled {
+  background: #faf8f2;
+  border-bottom-color: #ddd7ca;
+}
+
+/* 顶部阅读进度条 */
+.motion-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 200;
+  pointer-events: none;
+}
+
+.motion-progress > span {
+  display: block;
+  height: 100%;
+  background: #b23a26;
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+
+/* 回到顶部 */
+.motion-to-top {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ddd7ca;
+  border-radius: 2px;
+  background: #faf8f2;
+  color: #191813;
+  cursor: pointer;
+  z-index: 190;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.motion-to-top.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+}
+
+.motion-to-top:hover {
+  background: #b23a26;
+  border-color: #8e2f1f;
+  color: #fff;
+}
+
+.motion-to-top:active {
+  transform: scale(0.96);
+}
+
+/* 表单交互态：focus 时边框与图标动一下 */
+.motion-field input {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.motion-field input:focus {
+  border-color: #b23a26;
+  box-shadow: 0 0 0 3px rgba(178, 58, 38, 0.12);
+}
+
+.motion-field svg {
+  transition: transform 0.2s ease;
+}
+
+.motion-field:focus-within svg {
+  transform: translateX(2px);
+}
+
+/* 目录条目 hover */
+.motion-toc-link {
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.motion-toc-link:hover {
+  transform: translateX(3px);
+}
+
+/* 尊重系统的「减少动态效果」设置：直接显示终态 */
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal],
+  [data-reveal].in,
+  [data-reveal].done {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+
+  [data-stagger] {
+    opacity: 1 !important;
+  }
+
+  .motion-table.staggered tbody tr > td {
+    animation: none !important;
+  }
+
+  .motion-lift:hover,
+  .mantine-Button-root:active,
+  .motion-to-top:active {
+    transform: none !important;
+  }
+
+  .motion-to-top {
+    transition: none !important;
+  }
+}

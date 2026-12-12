@@ -1,5 +1,6 @@
 import { Container, Overlay, SimpleGrid, Text, Title, UnstyledButton } from '@mantine/core';
 import { ContactIconsList } from './ContactIcons';
+import { delay } from '../../motion';
 import classes from './FaqWithHeader.module.css';
 
 const categories = [
@@ -9,8 +10,13 @@ const categories = [
 ];
 
 export function FaqWithHeader() {
-  const items = categories.map((category) => (
-    <UnstyledButton className={classes.categoryCard} key={category.label}>
+  const items = categories.map((category, index) => (
+    <UnstyledButton
+      className={classes.categoryCard + ' motion-lift'}
+      key={category.label}
+      data-reveal
+      style={delay(index * 90)}
+    >
       <Overlay color="#000" opacity={0.35} zIndex={1} />
       <div style={{ position: 'relative', zIndex: 2 }}>
         <Text size="lg" ta="center" fw={700} className={classes.categoryLabel}>
@@ -25,7 +31,7 @@ export function FaqWithHeader() {
 
   return (
     <Container className={classes.wrapper} size="lg">
-      <div className={classes.header}>
+      <div className={classes.header} data-reveal>
         <div>
           <Title className={classes.title}>常见问题</Title>
           <Title className={classes.titleOverlay} role="presentation">
@@ -33,7 +39,7 @@ export function FaqWithHeader() {
           </Title>
         </div>
 
-        <div className={classes.contact}>
+        <div className={classes.contact + ' motion-lift'}>
           <Text size="xl" fw={500} className={classes.contactTitle}>
             联系我们
           </Text>

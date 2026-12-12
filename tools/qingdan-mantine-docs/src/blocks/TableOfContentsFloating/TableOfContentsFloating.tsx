@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { IconListSearch } from '@tabler/icons-react';
 import cx from 'clsx';
 import { Box, Group, Text } from '@mantine/core';
+import { delay } from '../../motion';
 import classes from './TableOfContentsFloating.module.css';
 
 const links = [
@@ -23,7 +24,9 @@ export function TableOfContentsFloating() {
         setActive(index);
       }}
       key={item.label}
-      className={cx(classes.link, { [classes.linkActive]: active === index })}
+      className={cx(classes.link, 'motion-toc-link', { [classes.linkActive]: active === index })}
+      style={delay(index * 60)}
+      data-reveal
     >
       {item.label}
     </Box>
@@ -31,7 +34,7 @@ export function TableOfContentsFloating() {
 
   return (
     <div>
-      <Group gap={6} mb={10}>
+      <Group gap={6} mb={10} data-reveal style={delay(0)}>
         <IconListSearch size={16} stroke={1.6} />
         <Text size="sm" fw={500}>本页目录</Text>
       </Group>

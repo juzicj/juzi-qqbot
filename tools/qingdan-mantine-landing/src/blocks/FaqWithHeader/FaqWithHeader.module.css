@@ -16,6 +16,7 @@
   align-items: flex-end;
   justify-content: space-between;
   position: relative;
+  overflow: hidden;
   padding: calc(var(--mantine-spacing-xl) * 1.5) calc(var(--mantine-spacing-xl) * 2);
   border-radius: var(--mantine-radius-lg);
   margin-bottom: var(--mantine-spacing-lg);
@@ -89,7 +90,7 @@
   border-radius: var(--mantine-radius-lg);
   padding: var(--mantine-spacing-xl);
   overflow: hidden;
-  transition: background-size 300ms ease;
+  transition: background-size 300ms ease, transform 250ms ease, border-color 250ms ease;
 
   @mixin hover {
     background-size: 105%;

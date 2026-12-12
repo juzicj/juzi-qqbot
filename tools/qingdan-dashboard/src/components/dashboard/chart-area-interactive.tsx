@@ -97,7 +97,7 @@ export function ChartAreaInteractive() {
   })
 
   return (
-    <Card className="@container/card">
+    <Card className="@container/card motion-lift" data-reveal>
       <CardHeader>
         <CardTitle>本月发出与收款</CardTitle>
         <CardDescription>

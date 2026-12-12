@@ -5,6 +5,8 @@ import { TableOfContents } from './blocks/TableOfContents/TableOfContents'
 import { TableOfContentsFloating } from './blocks/TableOfContentsFloating/TableOfContentsFloating'
 import { CommentSimple } from './blocks/CommentSimple/CommentSimple'
 import { EmailBanner } from './blocks/EmailBanner/EmailBanner'
+import { CountUp, MotionChrome } from './motion-ui'
+import { delay, useRevealScope, useScrolledPast } from './motion'
 
 const related = [
   ['下一步', '客户改价之后', '三种回法与版本记录'],
@@ -13,9 +15,15 @@ const related = [
 ];
 
 export default function App() {
+  useRevealScope()
+  const scrolled = useScrolledPast(80)
+
   return (
     <div style={{ background: '#f4f1ea', minHeight: '100vh', color: '#191813' }}>
-      <header style={{ borderBottom: '1px solid #ddd7ca', position: 'sticky', top: 0, zIndex: 30, background: '#f4f1ea' }}>
+      <header
+        className={'motion-header' + (scrolled ? ' is-scrolled' : '')}
+        style={{ position: 'sticky', top: 0, zIndex: 30 }}
+      >
         <Container size="xl" py={10}>
           <Group justify="space-between" gap="md">
             <Group gap="md">
@@ -26,7 +34,14 @@ export default function App() {
               </Breadcrumbs>
             </Group>
             <Group gap="sm">
-              <TextInput placeholder="搜文档" leftSection={<IconSearch size={14} />} radius="xl" w={220} styles={{ input: { background: '#fdfcf9', borderColor: '#ddd7ca' } }} />
+              <TextInput
+                className="motion-field"
+                placeholder="搜文档"
+                leftSection={<IconSearch size={14} />}
+                radius="xl"
+                w={220}
+                styles={{ input: { background: '#fdfcf9', borderColor: '#ddd7ca' } }}
+              />
               <Button variant="default" radius="xl" size="sm">复制链接</Button>
             </Group>
           </Group>
@@ -44,14 +59,21 @@ export default function App() {
           <Grid.Col span={{ base: 12, md: 3 }}>
             <div style={{ position: 'sticky', top: 78 }}>
               <TableOfContentsFloating />
-              <Paper withBorder radius="md" p="md" mt="md" bg="#fdfcf9">
+              <Paper withBorder radius="md" p="md" mt="md" bg="#fdfcf9" className="motion-lift" data-reveal style={delay(120)}>
                 <Text size="sm" fw={600} mb={10}>这篇有用吗？</Text>
                 <Group gap={8}>
-                  <Button variant="default" radius="xl" size="xs" leftSection={<IconThumbUp size={13} />}>有用 · 12</Button>
+                  <Button
+                    variant="default"
+                    radius="xl"
+                    size="xs"
+                    leftSection={<IconThumbUp size={13} />}
+                  >
+                    有用 · <CountUp value={12} />
+                  </Button>
                   <Button variant="default" radius="xl" size="xs">没用</Button>
                 </Group>
               </Paper>
-              <Paper withBorder radius="md" p="md" mt="md" bg="#fdfcf9">
+              <Paper withBorder radius="md" p="md" mt="md" bg="#fdfcf9" className="motion-lift" data-reveal style={delay(200)}>
                 <Group justify="space-between" gap="xs">
                   <Anchor size="sm" c="dimmed">← 填金额与项目</Anchor>
                   <Anchor size="sm" c="dimmed">客户改价之后 →</Anchor>
@@ -62,10 +84,19 @@ export default function App() {
         </Grid>
 
         <div style={{ maxWidth: 720, margin: '0 auto', paddingBottom: 48 }}>
-          <Title order={2} mb={16}>相关文档</Title>
+          <Title order={2} mb={16} data-reveal>相关文档</Title>
           <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md" mb={40}>
-            {related.map((c) => (
-              <Paper key={c[1]} withBorder radius="md" p="md" bg="#fdfcf9">
+            {related.map((c, index) => (
+              <Paper
+                key={c[1]}
+                withBorder
+                radius="md"
+                p="md"
+                bg="#fdfcf9"
+                className="motion-lift"
+                data-reveal
+                style={delay(index * 90)}
+              >
                 <Text size="xs" c="brand" tt="uppercase" fw={700} lts="0.12em" mb={6}>{c[0]}</Text>
                 <Text fw={600} mb={4}>{c[1]}</Text>
                 <Text size="sm" c="dimmed">{c[2]}</Text>
@@ -74,10 +105,14 @@ export default function App() {
           </SimpleGrid>
 
           <Divider mb={28} />
-          <Title order={2} mb={16}>留言 <Text span c="dimmed" size="sm" fw={400}>· 2 条</Text></Title>
+          <Title order={2} mb={16} data-reveal>
+            留言 <Text span c="dimmed" size="sm" fw={400}>· 2 条</Text>
+          </Title>
           <Stack gap="lg" mb={36}>
-            <CommentSimple />
-            <Paper withBorder radius="md" p="md" bg="#fdfcf9">
+            <div data-reveal style={delay(0)}>
+              <CommentSimple />
+            </div>
+            <Paper withBorder radius="md" p="md" bg="#fdfcf9" className="motion-lift" data-reveal style={delay(90)}>
               <Group gap="sm">
                 <Avatar color="brand" radius="xl">阿</Avatar>
                 <div>
@@ -93,7 +128,7 @@ export default function App() {
         </div>
       </Container>
 
-      <footer style={{ borderTop: '1px solid #ddd7ca', marginTop: 40, padding: '22px 0 44px' }}>
+      <footer style={{ borderTop: '1px solid #ddd7ca', marginTop: 40, padding: '22px 0 44px' }} data-reveal>
         <Container size="xl">
           <Group justify="space-between" gap="md">
             <Text fw={700} ff="var(--mantine-font-family-headings)">轻单</Text>
@@ -107,6 +142,8 @@ export default function App() {
           </Group>
         </Container>
       </footer>
+
+      <MotionChrome />
     </div>
   );
 }

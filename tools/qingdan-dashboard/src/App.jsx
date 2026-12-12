@@ -8,9 +8,14 @@ import { AppSidebar } from "@/components/dashboard/app-sidebar"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 
+import { MotionChrome } from "./motion-ui"
+import { useRevealScope } from "./motion"
+
 import data from "@/components/dashboard/data.json"
 
 export default function App() {
+  useRevealScope()
+
   return (
     <ThemeProvider attribute="class" forcedTheme="light" disableTransitionOnChange>
       <SidebarProvider
@@ -34,6 +39,7 @@ export default function App() {
             </div>
           </div>
         </SidebarInset>
+        <MotionChrome />
         <Toaster />
       </SidebarProvider>
     </ThemeProvider>

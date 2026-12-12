@@ -1,5 +1,6 @@
 import { IconFileDescription, IconReceipt, IconWallet } from '@tabler/icons-react';
 import { Button, Grid, SimpleGrid, Text, ThemeIcon, Title } from '@mantine/core';
+import { delay } from '../../motion';
 import classes from './FeaturesTitle.module.css';
 
 const features = [
@@ -21,13 +22,14 @@ const features = [
 ];
 
 export function FeaturesTitle() {
-  const items = features.map((feature) => (
-    <div key={feature.title}>
+  const items = features.map((feature, index) => (
+    <div key={feature.title} className="motion-lift" data-reveal style={delay(index * 90)}>
       <ThemeIcon
         size={44}
         radius="md"
         variant="gradient"
         gradient={{ deg: 133, from: 'brand', to: 'brand.4' }}
+        className="motion-icon"
       >
         <feature.icon size={26} stroke={1.5} />
       </ThemeIcon>
@@ -43,7 +45,7 @@ export function FeaturesTitle() {
   return (
     <div className={classes.wrapper}>
       <Grid gap={80}>
-        <Grid.Col span={{ base: 12, md: 5 }}>
+        <Grid.Col span={{ base: 12, md: 5 }} data-reveal>
           <Title className={classes.title} order={2}>
             它替你干的，是这三件事
           </Title>

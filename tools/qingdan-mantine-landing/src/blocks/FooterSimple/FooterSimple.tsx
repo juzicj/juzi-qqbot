@@ -22,7 +22,7 @@ export function FooterSimple() {
   ));
 
   return (
-    <div className={classes.footer}>
+    <div className={classes.footer} data-reveal>
       <Container className={classes.inner}>
         <div>
           <Text fw={700} ff="var(--mantine-font-family-headings)">轻单</Text>

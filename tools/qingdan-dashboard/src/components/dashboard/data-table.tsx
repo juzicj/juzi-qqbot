@@ -341,10 +341,13 @@ function DraggableRow({
       data-dragging={isDragging}
       ref={setNodeRef}
       className="relative z-0 data-[dragging=true]:z-10 data-[dragging=true]:opacity-80"
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition: transition,
-      }}
+      style={
+        {
+          transform: CSS.Transform.toString(transform),
+          transition: transition,
+          "--i": row.index,
+        } as React.CSSProperties
+      }
     >
       {row.getVisibleCells().map((cell) => (
         <TableCell key={cell.id}>
@@ -420,7 +423,7 @@ export function DataTable({
       defaultValue="outline"
       className="w-full flex-col justify-start gap-6"
     >
-      <div className="flex items-center justify-between px-4 lg:px-6">
+      <div className="flex items-center justify-between px-4 lg:px-6" data-reveal>
         <Label htmlFor="view-selector" className="sr-only">
           View
         </Label>
@@ -501,7 +504,7 @@ export function DataTable({
             sensors={sensors}
             id={sortableId}
           >
-            <Table>
+            <Table className="motion-table" data-stagger>
               <TableHeader className="sticky top-0 z-10 bg-muted">
                 {table.getHeaderGroups().map((headerGroup) => (
                   <TableRow key={headerGroup.id}>
