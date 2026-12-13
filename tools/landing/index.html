@@ -111,6 +111,23 @@ table.price tbody tr.in{animation:rise .36s var(--ease) forwards;animation-delay
 .btn-quiet:hover{border-color:var(--muted-foreground)}
 .top-btn{position:fixed;right:var(--s6);bottom:var(--s6);z-index:65;opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .18s var(--ease),transform .18s var(--ease)}
 .top-btn.show{opacity:1;pointer-events:auto;transform:none}
+/* 更多动效：推荐标签弹入、导航收缩与下划线、按钮反馈、卡片状态变化 */
+.tag.pop{animation:pop .4s var(--ease) both;animation-delay:.45s}
+@keyframes pop{from{opacity:0;transform:scale(.82) translateY(4px)}to{opacity:1;transform:none}}
+.nav .bar{transition:height .2s var(--ease)}
+.nav.stuck .bar{height:56px}
+.nav nav a{position:relative;padding-bottom:2px}
+.nav nav a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--primary);transform:scaleX(0);transform-origin:left;transition:transform .22s var(--ease)}
+.nav nav a:hover::after{transform:scaleX(1)}
+.btn .lic{transition:transform .16s var(--ease)}
+.btn:hover .lic{transform:translateY(-2px)}
+.mini{transition:transform .14s var(--ease),background-color .14s var(--ease),color .14s var(--ease)}
+.mini:hover{transform:translateY(-1px)}
+.mini.done{background:var(--secondary);color:var(--muted-foreground)}
+.mini-solid.done{background:var(--muted);color:var(--primary)}
+.doc-total b.paid{color:var(--primary)}
+.doc-note{font-size:var(--t-xs);color:var(--muted-foreground);opacity:0;transition:opacity .2s var(--ease)}
+.doc-note.show{opacity:1}
 .card{box-shadow:var(--lift);border-radius:var(--radius)}
 .stat{transition:transform .14s var(--ease),box-shadow .14s var(--ease)}
 .stat:hover{transform:translateY(-2px);box-shadow:0 2px 6px rgba(0,0,0,.06)}
@@ -241,7 +258,7 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
   <section class="page hero">
     <div>
       <p class="eyebrow" data-reveal>给自由职业者的单页文书</p>
-      <h1><span class="w-mask"><span class="w">报价、</span></span><span class="w-mask"><span class="w mark">合同</span></span><span class="w-mask"><span class="w">、收款，</span></span><br><span class="w-mask"><span class="w">一个链接发出去。</span></span></h1>
+      <h1><span class="w-mask"><span class="w">报价、</span></span><span class="w-mask"><span class="w"><span class="mark">合同</span>、</span></span><span class="w-mask"><span class="w">收款，</span></span><br><span class="w-mask"><span class="w">一个链接发出去。</span></span></h1>
       <p class="lede" data-reveal style="--d:300ms">给摄影师、设计师、翻译和手艺人。三份文书合成一个能点开的单页，客人填金额、按确认、付款，剩下的归你。</p>
       <ul class="checks" data-reveal style="--d:360ms">
         <li><i data-lucide="circle-check" class="lic"></i><span><b>无需注册</b> — 客人打开链接就能看、填金额、确认</span></li>
@@ -269,10 +286,10 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
           <table>
             <thead><tr class="st"><th>项目</th><th style="text-align:right">金额</th></tr></thead>
             <tbody>
-              <tr class="st"><td>跟拍摄 3 天</td><td class="amt">¥12,000</td></tr>
-              <tr class="st"><td>精修 60 张</td><td class="amt">¥2,400</td></tr>
-              <tr class="st"><td>场地协调</td><td class="amt">¥600</td></tr>
-              <tr class="st"><td>交通</td><td class="amt">¥380</td></tr>
+              <tr class="st"><td>跟拍摄 3 天</td><td class="amt"><span data-count="12000" data-prefix="¥">¥12,000</span></td></tr>
+              <tr class="st"><td>精修 60 张</td><td class="amt"><span data-count="2400" data-prefix="¥">¥2,400</span></td></tr>
+              <tr class="st"><td>场地协调</td><td class="amt"><span data-count="600" data-prefix="¥">¥600</span></td></tr>
+              <tr class="st"><td>交通</td><td class="amt"><span data-count="380" data-prefix="¥">¥380</span></td></tr>
             </tbody>
           </table>
           <div class="doc-total st"><span>合计</span><b data-count="15380" data-prefix="¥">¥15,380</b></div>
@@ -280,8 +297,8 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
         <footer class="card-footer st">
           <span class="chip"><i data-lucide="bell-ring" class="lic"></i>逾期 3 日自动提醒</span>
           <div class="doc-actions" style="padding:0">
-            <button class="mini" type="button">下载 PDF</button>
-            <button class="mini mini-solid" type="button">接受报价</button>
+            <span class="doc-note" id="pdfNote"></span><button class="mini" id="pdfBtn" type="button">下载 PDF</button>
+            <button class="mini mini-solid" id="acceptBtn" type="button">接受报价</button>
           </div>
         </footer>
       </div>
@@ -292,25 +309,25 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
     <div class="stat" data-reveal>
       <div class="row"><span class="lbl">本月已收款</span><i data-lucide="receipt" class="lic"></i></div>
       <div class="v num" data-count="86400" data-prefix="¥">¥86,400</div>
-      <div class="d">+18% 较上月同期</div>
+      <div class="d"><span data-count="18" data-prefix="+" data-suffix="%">+18%</span> 较上月同期</div>
       <div class="foot">12 份报价单已结清</div>
     </div>
     <div class="stat" data-reveal style="--d:80ms">
       <div class="row"><span class="lbl">待收款</span><i data-lucide="wallet" class="lic"></i></div>
       <div class="v num" data-count="32100" data-prefix="¥">¥32,100</div>
-      <div class="d">-6% 较上月同期</div>
+      <div class="d"><span data-count="6" data-prefix="-" data-suffix="%">-6%</span> 较上月同期</div>
       <div class="foot">最久一份已等 11 天</div>
     </div>
     <div class="stat" data-reveal style="--d:160ms">
       <div class="row"><span class="lbl">待确认报价单</span><i data-lucide="bookmark" class="lic"></i></div>
       <div class="v num" data-count="7">7</div>
-      <div class="d">合计 ¥58,400</div>
+      <div class="d">合计 <span data-count="58400" data-prefix="¥">¥58,400</span></div>
       <div class="foot">平均 4 份等你确认</div>
     </div>
     <div class="stat" data-reveal style="--d:240ms">
       <div class="row"><span class="lbl">平均回款天数</span><i data-lucide="timer" class="lic"></i></div>
       <div class="v num" data-count="5" data-suffix=" 天">5 天</div>
-      <div class="d">比去年同期快 16 天</div>
+      <div class="d">比去年同期快 <span data-count="16">16</span> 天</div>
       <div class="foot">去年同期是 21 天</div>
     </div>
   </div></div></section>
@@ -367,9 +384,9 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
     <table class="price">
       <thead><tr><th style="width:28%">档位</th><th>包含</th><th style="text-align:right">价格</th></tr></thead>
       <tbody id="priceRows">
-        <tr><td><span class="plan">免费</span><span class="for">一个人的起步</span></td><td style="color:var(--muted-foreground)">每月 3 份报价单、1 套模板、PDF 导出</td><td class="fee">¥0</td></tr>
-        <tr><td><span class="plan">专业<span class="tag">推荐</span></span><span class="for">稳定接单的单人</span></td><td style="color:var(--muted-foreground)">无限报价与合同、电子签、逾期提醒、模板库</td><td class="fee">¥39<small>每月</small></td></tr>
-        <tr><td><span class="plan">工作室</span><span class="for">两到三人的小团队</span></td><td style="color:var(--muted-foreground)">3 个成员、品牌样式、账目看板、优先支持</td><td class="fee">¥99<small>每月</small></td></tr>
+        <tr><td><span class="plan">免费</span><span class="for">一个人的起步</span></td><td style="color:var(--muted-foreground)">每月 3 份报价单、1 套模板、PDF 导出</td><td class="fee"><span data-count="0" data-prefix="¥">¥0</span></td></tr>
+        <tr><td><span class="plan">专业<span class="tag pop">推荐</span></span><span class="for">稳定接单的单人</span></td><td style="color:var(--muted-foreground)">无限报价与合同、电子签、逾期提醒、模板库</td><td class="fee"><span data-count="39" data-prefix="¥">¥39</span><small>每月</small></td></tr>
+        <tr><td><span class="plan">工作室</span><span class="for">两到三人的小团队</span></td><td style="color:var(--muted-foreground)">3 个成员、品牌样式、账目看板、优先支持</td><td class="fee"><span data-count="99" data-prefix="¥">¥99</span><small>每月</small></td></tr>
       </tbody>
     </table>
   </section>
@@ -514,6 +531,39 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
   if (topBtn) topBtn.addEventListener('click', function(){
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
   });
+  // 接受报价：内容状态变化 —— 按钮落成「已接受」，合计行变色
+  var acceptBtn = document.getElementById('acceptBtn');
+  if (acceptBtn) {
+    acceptBtn.addEventListener('click', function(){
+      if (acceptBtn.classList.contains('done')) return;
+      acceptBtn.classList.add('done');
+      acceptBtn.innerHTML = '已接受 <i data-lucide="check" class="lic"></i>';
+      if (window.lucide) lucide.createIcons();
+      var total = document.querySelector('.doc-total b');
+      if (total) total.classList.add('paid');
+      if (M && !reduce) {
+        M.animate(acceptBtn, { scale: [0.94, 1] }, { duration: 0.3, ease: EASE });
+        var tick = acceptBtn.querySelector('.lic');
+        if (tick) M.animate(tick, { scale: [0.4, 1], opacity: [0, 1] }, { duration: 0.34, ease: EASE });
+      }
+    });
+  }
+
+  // 下载 PDF：状态文字淡入，进度走完再落成「已下载」
+  var pdfBtn = document.getElementById('pdfBtn');
+  var pdfNote = document.getElementById('pdfNote');
+  if (pdfBtn && pdfNote) {
+    pdfBtn.addEventListener('click', function(){
+      if (pdfBtn.classList.contains('done')) return;
+      pdfNote.textContent = '正在生成…';
+      pdfNote.classList.add('show');
+      window.setTimeout(function(){
+        pdfNote.textContent = 'PDF 已下载';
+        pdfBtn.textContent = '已下载';
+        pdfBtn.classList.add('done');
+      }, 900);
+    });
+  }
 })();
 </script>
 </body>

@@ -15,6 +15,12 @@ export const REVEAL_OFFSET = 16
 /** 表格逐条错峰步长 */
 export const STAGGER_STEP = 0.055
 
+/** 区块序列落位步长 */
+export const SEQUENCE_STEP = 0.08
+
+/** 区块序列落位起始位移 */
+export const SEQUENCE_OFFSET = 24
+
 /** 数字上数时长（对外 API 统一用毫秒，交给库之前再换算成秒） */
 export const COUNT_DURATION = 1100
 
@@ -201,15 +207,34 @@ export function useRevealScope(): void {
       lightRows(container)
     }
 
+    /** 区块序列：容器里的内容按顺序落位（子元素自己动） */
+    const lightSequence = (container: HTMLElement) => {
+      const items = Array.from(container.children) as HTMLElement[]
+      items.forEach((item, index) => {
+        if (animatedCells.has(item)) return
+        animatedCells.add(item)
+        if (reduced) {
+          item.style.opacity = '1'
+          return
+        }
+        animate(item, { opacity: [0, 1], y: [SEQUENCE_OFFSET, 0] }, {
+          duration: 0.55,
+          delay: index * SEQUENCE_STEP,
+          ease: EASE,
+        })
+      })
+    }
+
     const play = (el: HTMLElement) => {
       if (played.has(el)) return
       played.add(el)
       if (el.hasAttribute('data-stagger')) playRows(el)
+      else if (el.hasAttribute('data-sequence')) lightSequence(el)
       else playReveal(el)
     }
 
     const collect = () => {
-      document.querySelectorAll<HTMLElement>('[data-reveal],[data-stagger]').forEach((el) => {
+      document.querySelectorAll<HTMLElement>('[data-reveal],[data-stagger],[data-sequence]').forEach((el) => {
         if (observed.has(el)) return
         observed.add(el)
         stops.push(inView(el, () => play(el), { margin: '0px 0px -40px 0px', amount: 0 }))
@@ -219,7 +244,7 @@ export function useRevealScope(): void {
     const sweep = () => {
       frame = 0
       const limit = window.innerHeight - 40
-      document.querySelectorAll<HTMLElement>('[data-reveal],[data-stagger]').forEach((el) => {
+      document.querySelectorAll<HTMLElement>('[data-reveal],[data-stagger],[data-sequence]').forEach((el) => {
         if (played.has(el)) return
         if (el.getBoundingClientRect().bottom < limit) play(el)
       })
@@ -237,6 +262,9 @@ export function useRevealScope(): void {
       // 翻页 / 换标签后新增的行也要点亮，否则会停在 opacity: 0
       document.querySelectorAll<HTMLElement>('[data-stagger]').forEach((container) => {
         lightRows(container)
+      })
+      document.querySelectorAll<HTMLElement>('[data-sequence]').forEach((container) => {
+        lightSequence(container)
       })
       onScroll()
     })

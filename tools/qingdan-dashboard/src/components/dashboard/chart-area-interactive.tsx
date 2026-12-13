@@ -207,6 +207,8 @@ export function ChartAreaInteractive() {
               fill="url(#fillMobile)"
               stroke="var(--color-mobile)"
               stackId="a"
+              animationDuration={900}
+              animationEasing="ease-out"
             />
             <Area
               dataKey="desktop"
@@ -214,6 +216,8 @@ export function ChartAreaInteractive() {
               fill="url(#fillDesktop)"
               stroke="var(--color-desktop)"
               stackId="a"
+              animationDuration={900}
+              animationEasing="ease-out"
             />
           </AreaChart>
         </ChartContainer>
