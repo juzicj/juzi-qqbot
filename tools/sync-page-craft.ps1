@@ -24,7 +24,23 @@ Get-ChildItem $src -Recurse -File | Where-Object {
   Copy-Item $_.FullName $target -Force
   $n++
 }
-Write-Host "synced $n files -> $dst"
+
+# drop mirror files that no longer exist in the source (mirror must stay exact)
+$keep = @{}
+Get-ChildItem $src -Recurse -File | Where-Object {
+  $_.FullName -notmatch '\\(node_modules|dist)\\'
+} | ForEach-Object { $keep[$_.FullName.Substring($src.Length + 1)] = $true }
+$removed = 0
+if (Test-Path $dst) {
+  Get-ChildItem $dst -Recurse -File | ForEach-Object {
+    $rel = $_.FullName.Substring($dst.Length + 1)
+    if (-not $keep.ContainsKey($rel)) {
+      Remove-Item $_.FullName -Force
+      $removed++
+    }
+  }
+}
+Write-Host "synced $n files, removed $removed stale files -> $dst"
 
 if ($Commit -or $Push) {
   Push-Location $repo
