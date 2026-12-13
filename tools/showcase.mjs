@@ -2704,11 +2704,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     // 实时流：页面订阅后，聊天日志或状态一变就推一条 change
-    // 落地页演示：文件名写死白名单，不做目录穿越
-    const LANDING_PAGES = { '/landing/': 'index.html', '/landing/basecoat/': 'basecoat.html' }
+    // 落地页三版：库组件版 / 手写版 / 换皮肤版
+    const LANDING_PAGES = {
+      '/landing/': 'landing/index.html',
+      '/landing/hand/': 'landing-hand/index.html',
+      '/landing/basecoat/': 'landing-basecoat.html',
+    }
     if (req.method === 'GET' && LANDING_PAGES[path]) {
       let lbuf
-      try { lbuf = fs.readFileSync(TOOLS_DIR + '/landing/' + LANDING_PAGES[path]) }
+      try { lbuf = fs.readFileSync(TOOLS_DIR + '/' + LANDING_PAGES[path]) }
       catch { return json(res, 404, { error: '没有这个页面' }) }
       res.writeHead(200, {
         'content-type': 'text/html; charset=utf-8',
