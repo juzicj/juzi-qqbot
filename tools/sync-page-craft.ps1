@@ -8,7 +8,6 @@ $ErrorActionPreference = 'Stop'
 $src = Join-Path $env:USERPROFILE '.agents\skills\page-craft'
 $repo = Split-Path $PSScriptRoot -Parent
 $dst = Join-Path $repo 'skills\page-craft'
-$branch = 'linux-migration-2026-12-10'
 
 if (-not (Test-Path $src)) { throw "skill source not found: $src" }
 
@@ -45,6 +44,8 @@ Write-Host "synced $n files, removed $removed stale files -> $dst"
 if ($Commit -or $Push) {
   Push-Location $repo
   try {
+    $branch = (git branch --show-current).Trim()
+    if (-not $branch) { $branch = 'linux-migration-2026-12-10' }
     git add skills/page-craft
     $staged = (git diff --cached --name-only | Measure-Object).Count
     if ($staged -gt 0) {
