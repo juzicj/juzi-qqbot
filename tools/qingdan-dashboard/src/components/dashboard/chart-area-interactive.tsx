@@ -4,6 +4,7 @@ import * as React from "react"
 import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
 
 import { useIsMobile } from "@/hooks/use-mobile"
+import { cubicBezier } from "../../motion"
 import {
   Card,
   CardAction,
@@ -208,7 +209,7 @@ export function ChartAreaInteractive() {
               stroke="var(--color-mobile)"
               stackId="a"
               animationDuration={900}
-              animationEasing="ease-out"
+              animationEasing={cubicBezier(0.22, 1, 0.36, 1)}
             />
             <Area
               dataKey="desktop"
@@ -217,7 +218,7 @@ export function ChartAreaInteractive() {
               stroke="var(--color-desktop)"
               stackId="a"
               animationDuration={900}
-              animationEasing="ease-out"
+              animationEasing={cubicBezier(0.22, 1, 0.36, 1)}
             />
           </AreaChart>
         </ChartContainer>
