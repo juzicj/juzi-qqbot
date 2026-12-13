@@ -1,7 +1,7 @@
 import { IconArrowDownRight, IconArrowUpRight, IconCoin, IconReceipt2, IconUserPlus, IconDiscount2 } from '@tabler/icons-react';
 import { Group, Paper, SimpleGrid, Text } from '@mantine/core';
 import { CountUp } from '../../motion-ui';
-import { delay, parseMetric } from '../../motion';
+import { parseMetric } from '../../motion';
 import classes from './StatsGrid.module.css';
 
 const icons = {
@@ -19,7 +19,7 @@ const data = [
 ] as const;
 
 export function StatsGrid() {
-  const stats = data.map((stat, index) => {
+  const stats = data.map((stat) => {
     const Icon = icons[stat.icon];
     const DiffIcon = stat.diff >= 0 ? IconArrowUpRight : IconArrowDownRight;
     const metric = parseMetric(stat.value);
@@ -31,8 +31,6 @@ export function StatsGrid() {
         radius="md"
         key={stat.title}
         className="motion-lift"
-        data-reveal
-        style={delay(index * 90)}
       >
         <Group justify="space-between">
           <Text size="xs" c="dimmed" className={classes.title}>
@@ -65,7 +63,9 @@ export function StatsGrid() {
   });
   return (
     <div className={classes.root}>
-      <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }}>{stats}</SimpleGrid>
+      <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} data-sequence>
+        {stats}
+      </SimpleGrid>
     </div>
   );
 }

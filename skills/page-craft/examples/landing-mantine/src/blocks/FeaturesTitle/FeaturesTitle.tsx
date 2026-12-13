@@ -1,6 +1,5 @@
 import { IconFileDescription, IconReceipt, IconWallet } from '@tabler/icons-react';
 import { Button, Grid, SimpleGrid, Text, ThemeIcon, Title } from '@mantine/core';
-import { delay } from '../../motion';
 import classes from './FeaturesTitle.module.css';
 
 const features = [
@@ -22,8 +21,8 @@ const features = [
 ];
 
 export function FeaturesTitle() {
-  const items = features.map((feature, index) => (
-    <div key={feature.title} className="motion-lift" data-reveal style={delay(index * 90)}>
+  const items = features.map((feature) => (
+    <div key={feature.title} className="motion-lift">
       <ThemeIcon
         size={44}
         radius="md"
@@ -64,7 +63,7 @@ export function FeaturesTitle() {
           </Button>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 7 }}>
-          <SimpleGrid cols={{ base: 1, md: 2 }} spacing={30}>
+          <SimpleGrid cols={{ base: 1, md: 2 }} spacing={30} data-sequence>
             {items}
           </SimpleGrid>
         </Grid.Col>
