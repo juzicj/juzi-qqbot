@@ -29,13 +29,15 @@ export default function App() {
         <SidebarInset>
           <SiteHeader />
           <div className="flex flex-1 flex-col">
-            <div className="@container/main flex flex-1 flex-col gap-2" data-parallax="0.012">
+            <div className="@container/main flex flex-1 flex-col gap-2" data-parallax="0.008">
               <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
-                <SectionCards />
-                <div className="px-4 lg:px-6" data-parallax="0.04">
+                <div data-parallax="0.045">
+                  <SectionCards />
+                </div>
+                <div className="px-4 lg:px-6" data-parallax="0.06">
                   <ChartAreaInteractive />
                 </div>
-                <div data-parallax="0.02">
+                <div data-parallax="0.03">
                   <DataTable data={data} />
                 </div>
               </div>

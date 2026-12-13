@@ -214,8 +214,8 @@ export function useParallaxScope(): void {
         const rect = layer.el.getBoundingClientRect()
         if (rect.bottom < -300 || rect.top > vh + 300) continue
         const distance = rect.top + rect.height / 2 - vh / 2
-        const target = Math.max(-40, Math.min(40, -distance * layer.speed))
-        layer.cur += (target - layer.cur) * 0.16
+        const target = Math.max(-90, Math.min(90, -distance * layer.speed))
+        layer.cur += (target - layer.cur) * 0.2
         if (Math.abs(target - layer.cur) > 0.1) moving = true
         layer.el.style.setProperty('--px', layer.cur.toFixed(2) + 'px')
       }
