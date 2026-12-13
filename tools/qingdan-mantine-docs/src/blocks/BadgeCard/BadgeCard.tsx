@@ -1,4 +1,4 @@
-import { IconHeart } from '@tabler/icons-react';
+import { IconHeart, IconSun, IconSwimming, IconTrees, IconWaves, IconZebra } from '@tabler/icons-react';
 import { ActionIcon, Badge, Button, Card, Group, Image, Text } from '@mantine/core';
 import classes from './BadgeCard.module.css';
 
@@ -10,19 +10,19 @@ const mockdata = {
   description:
     'Completely renovated for the season 2020, Arena Verudela Bech Apartments are fully equipped and modernly furnished 4-star self-service apartments located on the Adriatic coastline by one of the most beautiful beaches in Pula.',
   badges: [
-    { emoji: '☀️', label: 'Sunny weather' },
-    { emoji: '🦓', label: 'Onsite zoo' },
-    { emoji: '🌊', label: 'Sea' },
-    { emoji: '🌲', label: 'Nature' },
-    { emoji: '🤽', label: 'Water sports' },
+    { Icon: IconSun, label: 'Sunny weather' },
+    { Icon: IconZebra, label: 'Onsite zoo' },
+    { Icon: IconWaves, label: 'Sea' },
+    { Icon: IconTrees, label: 'Nature' },
+    { Icon: IconSwimming, label: 'Water sports' },
   ],
 };
 
 export function BadgeCard() {
   const { image, title, description, country, badges } = mockdata;
-  const features = badges.map((badge) => (
-    <Badge variant="light" key={badge.label} leftSection={badge.emoji}>
-      {badge.label}
+  const features = badges.map(({ Icon, label }) => (
+    <Badge variant="light" key={label} leftSection={<Icon size={12} stroke={1.5} />}>
+      {label}
     </Badge>
   ));
 

@@ -1,12 +1,29 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { animate, inView, useMotionValueEvent, useReducedMotion, useScroll } from 'motion/react'
 
-export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+/* ============ 叶子：纯常量与纯函数 ============ */
 
+/** 统一入场缓动：cubic-bezier(0.22, 1, 0.36, 1) */
+export const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
+
+/** 入场时长（规范 300–500ms） */
+export const REVEAL_DURATION = 0.42
+
+/** 入场起始位移 */
+export const REVEAL_OFFSET = 16
+
+/** 表格逐条错峰步长 */
+export const STAGGER_STEP = 0.055
+
+/** 数字上数时长（对外 API 统一用毫秒，交给库之前再换算成秒） */
+export const COUNT_DURATION = 1100
+
+/** 系统是否要求减少动态效果 */
 export function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return false
   }
-  return window.matchMedia(REDUCED_MOTION_QUERY).matches
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 /** 入场编排的错峰延迟：style={delay(120)} */
@@ -17,6 +34,14 @@ export function delay(ms: number): CSSProperties {
 /** 逐条入场的序号：style={staggerIndex(3)} */
 export function staggerIndex(index: number): CSSProperties {
   return { '--i': index } as CSSProperties
+}
+
+/** 读出行内 --d 的错峰延迟，换算成秒 */
+export function readDelaySeconds(el: HTMLElement): number {
+  const raw = el.style.getPropertyValue('--d').trim()
+  if (!raw) return 0
+  const ms = raw.endsWith('ms') ? Number.parseFloat(raw) : Number.parseFloat(raw) * 1000
+  return Number.isFinite(ms) ? ms / 1000 : 0
 }
 
 /** 把 '¥86,400' / '5 天' 拆成 前缀 / 数字 / 后缀，数字用来上数 */
@@ -32,99 +57,60 @@ export function formatCount(num: number, prefix = '', suffix = ''): string {
   return prefix + Math.round(num).toLocaleString('en-US') + suffix
 }
 
-/** 数字从 0 数上来（缓出，约 1 秒），进入视口才触发 */
-export function useCountUp(target: number, prefix = '', suffix = '', duration = 1100) {
+/* ============ 协调：把叶子与 Motion 库编排在一起 ============ */
+
+/** 数字上数：从 0 缓出到目标值，进入视口才触发 */
+export function useCountUp(target: number, prefix = '', suffix = '', duration = COUNT_DURATION) {
   const ref = useRef<HTMLSpanElement | null>(null)
+  const reduced = useReducedMotion()
 
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') return
-
-    let frame = 0
-    let started = false
-    const run = () => {
-      if (started) return
-      started = true
-      const from = performance.now()
-      const step = (now: number) => {
-        const progress = Math.min((now - from) / duration, 1)
-        const eased = 1 - Math.pow(1 - progress, 3)
-        el.textContent = formatCount(target * eased, prefix, suffix)
-        if (progress < 1) frame = requestAnimationFrame(step)
-      }
-      frame = requestAnimationFrame(step)
+    if (reduced) {
+      el.textContent = formatCount(target, prefix, suffix)
+      return
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return
-          observer.disconnect()
-          run()
+    let started = false
+    const stop = inView(
+      el,
+      () => {
+        if (started) return
+        started = true
+        animate(0, target, {
+          duration: duration / 1000,
+          ease: EASE,
+          onUpdate: (value) => {
+            el.textContent = formatCount(value, prefix, suffix)
+          },
         })
       },
-      { threshold: 0.35 }
+      { amount: 0.35 }
     )
-    observer.observe(el)
 
-    return () => {
-      observer.disconnect()
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [target, prefix, suffix, duration])
+    return () => stop()
+  }, [target, prefix, suffix, duration, reduced])
 
   return ref
 }
 
-/** 页面滚动进度 0~1 */
-export function useScrollProgress(): number {
-  const [progress, setProgress] = useState(0)
-
-  useEffect(() => {
-    let frame = 0
-    const update = () => {
-      frame = 0
-      const root = document.documentElement
-      const max = root.scrollHeight - window.innerHeight
-      setProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0)
-    }
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update)
-    }
-    update()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [])
-
-  return progress
+/** 页面滚动进度 0~1（Motion 的 scrollYProgress） */
+export function useScrollProgress() {
+  const { scrollYProgress } = useScroll()
+  return scrollYProgress
 }
 
-/** 是否已经滚动过某个距离（导航栏变实底 / 回到顶部按钮） */
+/** 是否已经滚动过某个距离（导航栏变实底） */
 export function useScrolledPast(offset: number): boolean {
   const [past, setPast] = useState(false)
+  const { scrollY } = useScroll()
+
+  useMotionValueEvent(scrollY, 'change', (value) => setPast(value > offset))
 
   useEffect(() => {
-    let frame = 0
-    const update = () => {
-      frame = 0
-      setPast(window.scrollY > offset)
-    }
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update)
-    }
-    update()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [offset])
+    setPast(scrollY.get() > offset)
+  }, [offset, scrollY])
 
   return past
 }
@@ -135,93 +121,107 @@ export function useScrolledPast(offset: number): boolean {
  */
 export function useShowBackToTop(): boolean {
   const [show, setShow] = useState(false)
+  const { scrollY } = useScroll()
+
+  const beyond = (value: number) => {
+    const root = document.documentElement
+    const scrollable = Math.max(0, root.scrollHeight - window.innerHeight)
+    return value > Math.max(120, scrollable * 0.4)
+  }
+
+  useMotionValueEvent(scrollY, 'change', (value) => setShow(beyond(value)))
 
   useEffect(() => {
-    let frame = 0
-    const update = () => {
-      frame = 0
-      const root = document.documentElement
-      const scrollable = Math.max(0, root.scrollHeight - window.innerHeight)
-      const threshold = Math.max(120, scrollable * 0.4)
-      setShow(window.scrollY > threshold)
-    }
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update)
-    }
-    update()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [])
+    setShow(beyond(scrollY.get()))
+  }, [scrollY])
 
   return show
 }
+
 /**
- * 全页动效编排：
+ * 全页动效编排（引擎：Motion 库）
  * - [data-reveal] 进入视口淡入上移（按 --d 错峰），只触发一次
- * - [data-stagger] 进入视口后给容器加 .staggered，行按 --i 逐条滑入
- * 观察器只负责「刚好进入视口」；滚动扫描负责补上快速滚动时被跳过的元素，
+ * - [data-stagger] 进入视口后逐行错峰滑入
+ * Motion 的 inView 负责「刚好进入视口」；滚动兜底负责补上快速滚动时被跳过的元素，
  * 保证任何滚动位置都不会有元素卡在 opacity: 0。
  */
 export function useRevealScope(): void {
+  const reduced = useReducedMotion()
+
   useEffect(() => {
-    const revealables = () => document.querySelectorAll<HTMLElement>('[data-reveal]')
-    const staggerables = () => document.querySelectorAll<HTMLElement>('[data-stagger]')
-
-    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
-      revealables().forEach((el) => el.classList.add('done'))
-      staggerables().forEach((el) => el.classList.add('staggered'))
-      return
-    }
-
-    const pending = new Set<HTMLElement>()
+    const observed = new WeakSet<HTMLElement>()
+    const played = new WeakSet<HTMLElement>()
+    const animatedCells = new WeakSet<HTMLElement>()
+    const stops: Array<() => void> = []
     let frame = 0
 
-    const reveal = (el: HTMLElement) => {
-      if (!pending.has(el)) return
-      pending.delete(el)
-
-      if (el.hasAttribute('data-stagger')) {
-        el.classList.add('staggered')
-        return
-      }
-
-      el.classList.add('in')
-      const onEnd = (event: AnimationEvent) => {
-        if (event.target !== el) return
-        el.classList.remove('in')
-        el.classList.add('done')
-        el.removeEventListener('animationend', onEnd)
-      }
-      el.addEventListener('animationend', onEnd)
-      // 兜底：元素若被隐藏（display:none），动画不会触发，2.5 秒后直接落到终态
-      window.setTimeout(() => {
-        if (el.classList.contains('in') && !el.classList.contains('done')) {
-          el.classList.remove('in')
-          el.classList.add('done')
-        }
-      }, 2500)
+    /** 动画收尾：交回 class 与 transform，让 hover 上浮继续生效 */
+    const settle = (el: HTMLElement) => {
+      el.classList.add('done')
+      el.style.removeProperty('transform')
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) reveal(entry.target as HTMLElement)
-        })
-      },
-      { threshold: 0, rootMargin: '0px 0px -40px 0px' }
-    )
+    const playReveal = (el: HTMLElement) => {
+      if (reduced) {
+        settle(el)
+        return
+      }
+      const controls = animate(el, { opacity: [0, 1], y: [REVEAL_OFFSET, 0] }, {
+        duration: REVEAL_DURATION,
+        delay: readDelaySeconds(el),
+        ease: EASE,
+      })
+      const finish = () => settle(el)
+      controls.then(finish, finish)
+    }
 
-    // 快速滚动（或者程序化跳转）可能整块跳过某个元素，这里按位置兜底
+    /** 逐行点亮：只动还没点亮的单元格，翻页 / 换标签新增的行也能跟着进来 */
+    const lightRows = (container: HTMLElement) => {
+      const rows = Array.from(container.querySelectorAll<HTMLElement>('tbody tr'))
+      rows.forEach((row, index) => {
+        const cells = Array.from(row.children) as HTMLElement[]
+        cells.forEach((cell) => {
+          if (animatedCells.has(cell)) return
+          animatedCells.add(cell)
+          if (reduced) {
+            cell.style.opacity = '1'
+            return
+          }
+          animate(cell, { opacity: [0, 1], y: [10, 0] }, {
+            duration: 0.5,
+            delay: index * STAGGER_STEP,
+            ease: EASE,
+          })
+        })
+      })
+    }
+
+    const playRows = (container: HTMLElement) => {
+      container.classList.add('staggered')
+      lightRows(container)
+    }
+
+    const play = (el: HTMLElement) => {
+      if (played.has(el)) return
+      played.add(el)
+      if (el.hasAttribute('data-stagger')) playRows(el)
+      else playReveal(el)
+    }
+
+    const collect = () => {
+      document.querySelectorAll<HTMLElement>('[data-reveal],[data-stagger]').forEach((el) => {
+        if (observed.has(el)) return
+        observed.add(el)
+        stops.push(inView(el, () => play(el), { margin: '0px 0px -40px 0px', amount: 0 }))
+      })
+    }
+
     const sweep = () => {
       frame = 0
       const limit = window.innerHeight - 40
-      pending.forEach((el) => {
-        if (el.getBoundingClientRect().bottom < limit) reveal(el)
+      document.querySelectorAll<HTMLElement>('[data-reveal],[data-stagger]').forEach((el) => {
+        if (played.has(el)) return
+        if (el.getBoundingClientRect().bottom < limit) play(el)
       })
     }
 
@@ -229,21 +229,16 @@ export function useRevealScope(): void {
       if (!frame) frame = requestAnimationFrame(sweep)
     }
 
-    const collect = () => {
-      document.querySelectorAll<HTMLElement>('[data-reveal],[data-stagger]').forEach((el) => {
-        if (el.classList.contains('done') || el.classList.contains('staggered')) return
-        if (pending.has(el)) return
-        pending.add(el)
-        observer.observe(el)
-      })
-    }
-
     collect()
     sweep()
 
     const mutation = new MutationObserver(() => {
       collect()
-      sweep()
+      // 翻页 / 换标签后新增的行也要点亮，否则会停在 opacity: 0
+      document.querySelectorAll<HTMLElement>('[data-stagger]').forEach((container) => {
+        lightRows(container)
+      })
+      onScroll()
     })
     mutation.observe(document.body, { childList: true, subtree: true })
 
@@ -251,11 +246,11 @@ export function useRevealScope(): void {
     window.addEventListener('resize', onScroll)
 
     return () => {
-      observer.disconnect()
+      stops.forEach((stop) => stop())
       mutation.disconnect()
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
       if (frame) cancelAnimationFrame(frame)
     }
-  }, [])
+  }, [reduced])
 }

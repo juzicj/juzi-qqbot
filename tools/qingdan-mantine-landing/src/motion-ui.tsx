@@ -1,6 +1,7 @@
 import { IconArrowUp } from '@tabler/icons-react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { CSSProperties } from 'react'
-import { formatCount, prefersReducedMotion, useCountUp, useScrollProgress, useShowBackToTop } from './motion'
+import { EASE, formatCount, useCountUp, useScrollProgress, useShowBackToTop } from './motion'
 
 /** 数字上数：文案不变，进入视口时从 0 缓出到目标值 */
 export function CountUp({
@@ -33,7 +34,7 @@ export function ScrollProgress() {
 
   return (
     <div className='motion-progress' aria-hidden='true'>
-      <span style={{ transform: 'scaleX(' + progress + ')' }} />
+      <motion.span style={{ scaleX: progress }} />
     </div>
   )
 }
@@ -41,20 +42,29 @@ export function ScrollProgress() {
 /** 回到顶部：滚动超过可滚动高度的 40% 后出现 */
 export function BackToTop() {
   const visible = useShowBackToTop()
+  const reduced = useReducedMotion()
 
   const toTop = () => {
-    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
   }
 
   return (
-    <button
-      type='button'
-      className={'motion-to-top' + (visible ? ' is-visible' : '')}
-      onClick={toTop}
-      aria-label='回到顶部'
-    >
-      <IconArrowUp size={16} stroke={1.6} />
-    </button>
+    <AnimatePresence>
+      {visible && (
+        <motion.button
+          type='button'
+          className='motion-to-top'
+          onClick={toTop}
+          aria-label='回到顶部'
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 8 }}
+          transition={{ duration: 0.22, ease: EASE }}
+        >
+          <IconArrowUp size={16} stroke={1.6} />
+        </motion.button>
+      )}
+    </AnimatePresence>
   )
 }
 

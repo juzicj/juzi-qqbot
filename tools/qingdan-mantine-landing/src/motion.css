@@ -5,36 +5,15 @@
   transform: translateY(16px);
 }
 
-[data-reveal].in {
-  animation: m-rise 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
-  animation-delay: var(--d, 0ms);
-}
-
 [data-reveal].done {
-  animation: none;
   opacity: 1;
   transform: none;
-  transition: transform 0.25s ease, border-color 0.25s ease;
+  transition: border-color 0.25s ease;
 }
 
-@keyframes m-rise {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: none; }
-}
-
-/* 表格 / 列表逐条滑入 */
-[data-stagger] {
+/* 表格逐行滑入：初始透明，由 Motion 逐行错峰点亮 */
+[data-stagger] tbody tr > td {
   opacity: 0;
-}
-
-[data-stagger].staggered {
-  opacity: 1;
-  transition: opacity 0.45s ease;
-}
-
-.motion-table.staggered tbody tr > td {
-  animation: m-rise 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 60ms);
 }
 
 /* 卡片 hover 上浮：轻微位移 + 边框加深，不要大阴影 */
@@ -111,18 +90,6 @@
   color: #191813;
   cursor: pointer;
   z-index: 190;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(8px);
-  pointer-events: none;
-  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-
-.motion-to-top.is-visible {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  pointer-events: auto;
 }
 
 .motion-to-top:hover {
@@ -132,7 +99,13 @@
 }
 
 .motion-to-top:active {
-  transform: scale(0.96);
+  scale: 0.96;
+}
+/* 手机档：回到顶部按钮上移，别压住表格底部的分页条 */
+@media (max-width: 640px) {
+  .motion-to-top {
+    bottom: 80px;
+  }
 }
 
 /* 表单交互态：focus 时边框与图标动一下 */
@@ -165,28 +138,18 @@
 /* 尊重系统的「减少动态效果」设置：直接显示终态 */
 @media (prefers-reduced-motion: reduce) {
   [data-reveal],
-  [data-reveal].in,
   [data-reveal].done {
     opacity: 1 !important;
     transform: none !important;
-    animation: none !important;
   }
 
-  [data-stagger] {
+  [data-stagger] tbody tr > td {
     opacity: 1 !important;
   }
 
-  .motion-table.staggered tbody tr > td {
-    animation: none !important;
-  }
-
   .motion-lift:hover,
-  .mantine-Button-root:active,
-  .motion-to-top:active {
+  .mantine-Button-root:active {
     transform: none !important;
-  }
-
-  .motion-to-top {
-    transition: none !important;
+    scale: none !important;
   }
 }
