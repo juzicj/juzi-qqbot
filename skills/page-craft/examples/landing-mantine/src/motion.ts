@@ -24,6 +24,33 @@ export const SEQUENCE_OFFSET = 24
 /** 数字上数时长（对外 API 统一用毫秒，交给库之前再换算成秒） */
 export const COUNT_DURATION = 1100
 
+
+/** cubic-bezier 的求值函数：给 recharts 这类只接受函数的动画库用，保证与 --ease 同一套缓动 */
+export function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
+  const cx = 3 * x1
+  const bx = 3 * (x2 - x1) - cx
+  const ax = 1 - cx - bx
+  const cy = 3 * y1
+  const by = 3 * (y2 - y1) - cy
+  const ay = 1 - cy - by
+  const sampleX = (t: number) => ((ax * t + bx) * t + cx) * t
+  const sampleY = (t: number) => ((ay * t + by) * t + cy) * t
+  const sampleDerivX = (t: number) => (3 * ax * t + 2 * bx) * t + cx
+  return (x: number) => {
+    if (x <= 0) return 0
+    if (x >= 1) return 1
+    let t = x
+    for (let i = 0; i < 8; i++) {
+      const dx = sampleX(t) - x
+      if (Math.abs(dx) < 1e-5) break
+      const d = sampleDerivX(t)
+      if (Math.abs(d) < 1e-6) break
+      t -= dx / d
+    }
+    return sampleY(t)
+  }
+}
+
 /** 系统是否要求减少动态效果 */
 export function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -165,6 +192,9 @@ export function useRevealScope(): void {
     const settle = (el: HTMLElement) => {
       el.classList.add('done')
       el.style.removeProperty('transform')
+      // Motion 收尾时还会写一次 transform:none，下一帧再清掉，
+      // 否则行内样式会压住 .motion-lift:hover 的上浮。
+      requestAnimationFrame(() => el.style.removeProperty('transform'))
     }
 
     const playReveal = (el: HTMLElement) => {
@@ -172,7 +202,7 @@ export function useRevealScope(): void {
         settle(el)
         return
       }
-      const controls = animate(el, { opacity: [0, 1], y: [REVEAL_OFFSET, 0] }, {
+      const controls = animate(el, { opacity: [0, 1], '--rise': [REVEAL_OFFSET + 'px', '0px'] }, {
         duration: REVEAL_DURATION,
         delay: readDelaySeconds(el),
         ease: EASE,
@@ -193,11 +223,13 @@ export function useRevealScope(): void {
             cell.style.opacity = '1'
             return
           }
-          animate(cell, { opacity: [0, 1], y: [10, 0] }, {
+          const controls = animate(cell, { opacity: [0, 1], '--rise': ['10px', '0px'] }, {
             duration: 0.5,
             delay: index * STAGGER_STEP,
             ease: EASE,
           })
+          const finish = () => settle(cell)
+          controls.then(finish, finish)
         })
       })
     }
@@ -217,11 +249,13 @@ export function useRevealScope(): void {
           item.style.opacity = '1'
           return
         }
-        animate(item, { opacity: [0, 1], y: [SEQUENCE_OFFSET, 0] }, {
+        const controls = animate(item, { opacity: [0, 1], '--rise': [SEQUENCE_OFFSET + 'px', '0px'] }, {
           duration: 0.55,
           delay: index * SEQUENCE_STEP,
           ease: EASE,
         })
+        const finish = () => settle(item)
+        controls.then(finish, finish)
       })
     }
 
