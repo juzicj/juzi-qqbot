@@ -5,6 +5,12 @@
 **版本管理**：本目录是唯一改稿处，同时镜像到 qqbot 仓库 `skills/page-craft/`（分支 `linux-migration-2026-12-10`），
 改完跑一次同步 + 提交即可留档；本机这份才是被实际加载的那份。
 
+```powershell
+powershell -ExecutionPolicy Bypass -File <qqbot仓库>\tools\sync-page-craft.ps1 -Commit -Push
+```
+
+同步脚本逐文件复制并清掉源里已删的旧文件，仓库里的镜像与本机这份始终一致。
+
 ## 它做什么
 
 做前端页面、改页面观感、写 UI 规范时用它。核心立场：**整体气质优先** ——
