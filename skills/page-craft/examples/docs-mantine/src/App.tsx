@@ -6,7 +6,7 @@ import { TableOfContentsFloating } from './blocks/TableOfContentsFloating/TableO
 import { CommentSimple } from './blocks/CommentSimple/CommentSimple'
 import { EmailBanner } from './blocks/EmailBanner/EmailBanner'
 import { CountUp, MotionChrome } from './motion-ui'
-import { delay, useRevealScope, useScrolledPast } from './motion'
+import { delay, useParallaxScope, useRevealScope, useScrolledPast } from './motion'
 
 const related = [
   ['下一步', '客户改价之后', '三种回法与版本记录'],
@@ -16,6 +16,7 @@ const related = [
 
 export default function App() {
   useRevealScope()
+  useParallaxScope()
   const scrolled = useScrolledPast(80)
 
   return (
@@ -54,7 +55,9 @@ export default function App() {
             <div style={{ position: 'sticky', top: 78 }}><TableOfContents /></div>
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 6 }}>
-            <Article />
+            <div data-parallax="0.025">
+              <Article />
+            </div>
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 3 }}>
             <div style={{ position: 'sticky', top: 78 }}>

@@ -5,7 +5,7 @@ import { StatsGrid } from './blocks/StatsGrid/StatsGrid'
 import { FaqWithHeader } from './blocks/FaqWithHeader/FaqWithHeader'
 import { FooterSimple } from './blocks/FooterSimple/FooterSimple'
 import { CountUp, MotionChrome } from './motion-ui'
-import { delay, parseMetric, staggerIndex, useRevealScope, useScrolledPast } from './motion'
+import { delay, parseMetric, staggerIndex, useParallaxScope, useRevealScope, useScrolledPast } from './motion'
 
 const plans = [
   { name: '免费', who: '一个人的起步', items: '每月 3 份报价单、1 套模板、PDF 导出', price: '¥0' },
@@ -70,6 +70,7 @@ function Pricing() {
 
 export default function App() {
   useRevealScope()
+  useParallaxScope()
   const scrolled = useScrolledPast(80)
 
   return (
@@ -100,11 +101,21 @@ export default function App() {
         </Container>
       </header>
 
-      <HeroBullets />
-      <StatsGrid />
-      <FeaturesTitle />
-      <Pricing />
-      <FaqWithHeader />
+      <div data-parallax="0.05">
+        <HeroBullets />
+      </div>
+      <div data-parallax="0.035">
+        <StatsGrid />
+      </div>
+      <div data-parallax="0.025">
+        <FeaturesTitle />
+      </div>
+      <div data-parallax="0.03">
+        <Pricing />
+      </div>
+      <div data-parallax="0.035">
+        <FaqWithHeader />
+      </div>
       <FooterSimple />
 
       <MotionChrome />

@@ -54,6 +54,7 @@
 | 数字上数 | §animate(0, target, { onUpdate })§，金额 / 指标 / 合计；**duration 单位是秒**，毫秒要先换算 |
 | 行错峰 | §animate(cells, …, { delay: index × 55ms })§；翻页 / 换标签新增的行由 MutationObserver 点亮 |
 | 区块序列落位 | 容器标 §data-sequence§，子元素按 80ms 步进依次落位（24px 位移）—— 侧栏菜单、统计卡、功能卡这类一组内容用 |
+| 分层跟随（视差感） | 容器标 §data-parallax="0.03"§，随滚动按速度移动（速度越大走得越快），位移写进 §--px§ 由 CSS 合成，幅度封顶 ±40px；零构建页与 React 页共用同一套约定 |
 | 弹层与标签页切换 | §--tw-duration: 220ms§ + §--tw-ease: cubic-bezier(.22,1,.36,1)§，面板淡入上移 6px |
 | 顶部进度条 | §useScroll().scrollYProgress§ → §<motion.span style={{ scaleX }} />§ |
 | 导航变实底 | §useScroll§ + §useMotionValueEvent§（80px） |
