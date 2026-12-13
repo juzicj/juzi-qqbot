@@ -1,0 +1,142 @@
+/* ============ 动效层：入场编排 / 滚动揭示 / 数字上数 / 悬停反馈 ============ */
+
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+[data-reveal].done {
+  opacity: 1;
+  transform: none;
+  transition: border-color 0.25s ease;
+}
+
+/* 表格逐行滑入：初始透明，由 Motion 逐行错峰点亮 */
+[data-stagger] tbody tr > td {
+  opacity: 0;
+}
+
+/* 卡片 hover 上浮：轻微位移 + 边框加深，不要大阴影 */
+.motion-lift {
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+
+.motion-lift:hover {
+  transform: translateY(-3px);
+  border-color: #c9c1b0;
+}
+
+/* 图标微动 */
+.motion-icon {
+  transition: transform 0.25s ease;
+}
+
+.motion-lift:hover .motion-icon {
+  transform: translateY(-2px);
+}
+
+/* 按钮 hover / active 反馈 */
+[data-slot=button]:active {
+  transform: scale(0.985);
+}
+
+/* 导航栏滚动后变实底 */
+.motion-header {
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  transition: width 150ms linear, height 150ms linear, background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.motion-header.is-scrolled {
+  background: var(--card);
+  border-bottom-color: var(--border);
+}
+
+/* 顶部阅读进度条 */
+.motion-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 200;
+  pointer-events: none;
+}
+
+.motion-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+
+/* 回到顶部 */
+.motion-to-top {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+  z-index: 190;
+}
+
+.motion-to-top:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.motion-to-top:active {
+  scale: 0.96;
+}
+/* 手机档：回到顶部按钮上移，别压住表格底部的分页条 */
+@media (max-width: 640px) {
+  .motion-to-top {
+    bottom: 80px;
+  }
+}
+
+/* 表单交互态：focus 时边框与图标动一下 */
+[data-slot=input] {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+[data-slot=input]:focus-visible {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px rgba(178, 58, 38, 0.12);
+}
+
+.motion-field:focus-within svg {
+  transform: translateX(2px);
+}
+
+.motion-field svg {
+  transition: transform 0.2s ease;
+}
+
+/* 尊重系统的「减少动态效果」设置：直接显示终态 */
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal],
+  [data-reveal].done {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  [data-stagger] tbody tr > td {
+    opacity: 1 !important;
+  }
+
+  .motion-lift:hover,
+  [data-slot=button]:active {
+    transform: none !important;
+    scale: none !important;
+  }
+}

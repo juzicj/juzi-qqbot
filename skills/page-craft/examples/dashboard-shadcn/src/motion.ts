@@ -1,0 +1,256 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { animate, inView, useMotionValueEvent, useReducedMotion, useScroll } from 'motion/react'
+
+/* ============ 叶子：纯常量与纯函数 ============ */
+
+/** 统一入场缓动：cubic-bezier(0.22, 1, 0.36, 1) */
+export const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
+
+/** 入场时长（规范 300–500ms） */
+export const REVEAL_DURATION = 0.42
+
+/** 入场起始位移 */
+export const REVEAL_OFFSET = 16
+
+/** 表格逐条错峰步长 */
+export const STAGGER_STEP = 0.055
+
+/** 数字上数时长（对外 API 统一用毫秒，交给库之前再换算成秒） */
+export const COUNT_DURATION = 1100
+
+/** 系统是否要求减少动态效果 */
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** 入场编排的错峰延迟：style={delay(120)} */
+export function delay(ms: number): CSSProperties {
+  return { '--d': ms + 'ms' } as CSSProperties
+}
+
+/** 逐条入场的序号：style={staggerIndex(3)} */
+export function staggerIndex(index: number): CSSProperties {
+  return { '--i': index } as CSSProperties
+}
+
+/** 读出行内 --d 的错峰延迟，换算成秒 */
+export function readDelaySeconds(el: HTMLElement): number {
+  const raw = el.style.getPropertyValue('--d').trim()
+  if (!raw) return 0
+  const ms = raw.endsWith('ms') ? Number.parseFloat(raw) : Number.parseFloat(raw) * 1000
+  return Number.isFinite(ms) ? ms / 1000 : 0
+}
+
+/** 把 '¥86,400' / '5 天' 拆成 前缀 / 数字 / 后缀，数字用来上数 */
+export function parseMetric(raw: string): { prefix: string; num: number; suffix: string } {
+  const matched = /^([^0-9]*)([0-9][0-9,]*)(.*)$/.exec(raw)
+  if (!matched) {
+    return { prefix: '', num: 0, suffix: raw }
+  }
+  return { prefix: matched[1], num: Number(matched[2].replace(/,/g, '')), suffix: matched[3] }
+}
+
+export function formatCount(num: number, prefix = '', suffix = ''): string {
+  return prefix + Math.round(num).toLocaleString('en-US') + suffix
+}
+
+/* ============ 协调：把叶子与 Motion 库编排在一起 ============ */
+
+/** 数字上数：从 0 缓出到目标值，进入视口才触发 */
+export function useCountUp(target: number, prefix = '', suffix = '', duration = COUNT_DURATION) {
+  const ref = useRef<HTMLSpanElement | null>(null)
+  const reduced = useReducedMotion()
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (reduced) {
+      el.textContent = formatCount(target, prefix, suffix)
+      return
+    }
+
+    let started = false
+    const stop = inView(
+      el,
+      () => {
+        if (started) return
+        started = true
+        animate(0, target, {
+          duration: duration / 1000,
+          ease: EASE,
+          onUpdate: (value) => {
+            el.textContent = formatCount(value, prefix, suffix)
+          },
+        })
+      },
+      { amount: 0.35 }
+    )
+
+    return () => stop()
+  }, [target, prefix, suffix, duration, reduced])
+
+  return ref
+}
+
+/** 页面滚动进度 0~1（Motion 的 scrollYProgress） */
+export function useScrollProgress() {
+  const { scrollYProgress } = useScroll()
+  return scrollYProgress
+}
+
+/** 是否已经滚动过某个距离（导航栏变实底） */
+export function useScrolledPast(offset: number): boolean {
+  const [past, setPast] = useState(false)
+  const { scrollY } = useScroll()
+
+  useMotionValueEvent(scrollY, 'change', (value) => setPast(value > offset))
+
+  useEffect(() => {
+    setPast(scrollY.get() > offset)
+  }, [offset, scrollY])
+
+  return past
+}
+
+/**
+ * 回到顶部按钮的显示阈值：滚动超过「可滚动高度 × 40%」，
+ * 可滚动高度太小时至少 120px，避免按钮一出现就常驻。
+ */
+export function useShowBackToTop(): boolean {
+  const [show, setShow] = useState(false)
+  const { scrollY } = useScroll()
+
+  const beyond = (value: number) => {
+    const root = document.documentElement
+    const scrollable = Math.max(0, root.scrollHeight - window.innerHeight)
+    return value > Math.max(120, scrollable * 0.4)
+  }
+
+  useMotionValueEvent(scrollY, 'change', (value) => setShow(beyond(value)))
+
+  useEffect(() => {
+    setShow(beyond(scrollY.get()))
+  }, [scrollY])
+
+  return show
+}
+
+/**
+ * 全页动效编排（引擎：Motion 库）
+ * - [data-reveal] 进入视口淡入上移（按 --d 错峰），只触发一次
+ * - [data-stagger] 进入视口后逐行错峰滑入
+ * Motion 的 inView 负责「刚好进入视口」；滚动兜底负责补上快速滚动时被跳过的元素，
+ * 保证任何滚动位置都不会有元素卡在 opacity: 0。
+ */
+export function useRevealScope(): void {
+  const reduced = useReducedMotion()
+
+  useEffect(() => {
+    const observed = new WeakSet<HTMLElement>()
+    const played = new WeakSet<HTMLElement>()
+    const animatedCells = new WeakSet<HTMLElement>()
+    const stops: Array<() => void> = []
+    let frame = 0
+
+    /** 动画收尾：交回 class 与 transform，让 hover 上浮继续生效 */
+    const settle = (el: HTMLElement) => {
+      el.classList.add('done')
+      el.style.removeProperty('transform')
+    }
+
+    const playReveal = (el: HTMLElement) => {
+      if (reduced) {
+        settle(el)
+        return
+      }
+      const controls = animate(el, { opacity: [0, 1], y: [REVEAL_OFFSET, 0] }, {
+        duration: REVEAL_DURATION,
+        delay: readDelaySeconds(el),
+        ease: EASE,
+      })
+      const finish = () => settle(el)
+      controls.then(finish, finish)
+    }
+
+    /** 逐行点亮：只动还没点亮的单元格，翻页 / 换标签新增的行也能跟着进来 */
+    const lightRows = (container: HTMLElement) => {
+      const rows = Array.from(container.querySelectorAll<HTMLElement>('tbody tr'))
+      rows.forEach((row, index) => {
+        const cells = Array.from(row.children) as HTMLElement[]
+        cells.forEach((cell) => {
+          if (animatedCells.has(cell)) return
+          animatedCells.add(cell)
+          if (reduced) {
+            cell.style.opacity = '1'
+            return
+          }
+          animate(cell, { opacity: [0, 1], y: [10, 0] }, {
+            duration: 0.5,
+            delay: index * STAGGER_STEP,
+            ease: EASE,
+          })
+        })
+      })
+    }
+
+    const playRows = (container: HTMLElement) => {
+      container.classList.add('staggered')
+      lightRows(container)
+    }
+
+    const play = (el: HTMLElement) => {
+      if (played.has(el)) return
+      played.add(el)
+      if (el.hasAttribute('data-stagger')) playRows(el)
+      else playReveal(el)
+    }
+
+    const collect = () => {
+      document.querySelectorAll<HTMLElement>('[data-reveal],[data-stagger]').forEach((el) => {
+        if (observed.has(el)) return
+        observed.add(el)
+        stops.push(inView(el, () => play(el), { margin: '0px 0px -40px 0px', amount: 0 }))
+      })
+    }
+
+    const sweep = () => {
+      frame = 0
+      const limit = window.innerHeight - 40
+      document.querySelectorAll<HTMLElement>('[data-reveal],[data-stagger]').forEach((el) => {
+        if (played.has(el)) return
+        if (el.getBoundingClientRect().bottom < limit) play(el)
+      })
+    }
+
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(sweep)
+    }
+
+    collect()
+    sweep()
+
+    const mutation = new MutationObserver(() => {
+      collect()
+      // 翻页 / 换标签后新增的行也要点亮，否则会停在 opacity: 0
+      document.querySelectorAll<HTMLElement>('[data-stagger]').forEach((container) => {
+        lightRows(container)
+      })
+      onScroll()
+    })
+    mutation.observe(document.body, { childList: true, subtree: true })
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+
+    return () => {
+      stops.forEach((stop) => stop())
+      mutation.disconnect()
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [reduced])
+}

@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>把报价单发给客户 —— 轻单使用指南</title>
+<meta name="description" content="轻单使用指南第 3 篇：把报价单发给客户之前要检查什么，客户改价之后怎么处理。">
+<link rel="preconnect" href="https://fonts.googleapis.cn">
+<link rel="stylesheet" href="https://fonts.googleapis.cn/css2?family=Noto+Serif+SC:wght@500;700&family=Noto+Sans+SC:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px;
+  --t-xs:12px; --t-sm:13px; --t-md:15px; --t-lg:17px; --t-xl:20px; --t-2xl:26px; --t-3xl:34px;
+  --r-sm:4px; --r-md:8px; --r-lg:12px;
+  --bg:#f4f1ea; --surface:#faf8f2; --card:#fdfcf9;
+  --ink:#191813; --ink2:#3f3b34; --ink3:#6f675f;
+  --line:#ddd7ca; --line2:#eae4d8;
+  --brand:#b23a26; --brand-2:#d4573f; --brand-soft:#f7e6e1; --brand-deep:#8e2f1f;
+  --page:1240px;
+  --serif:"Noto Serif SC",Georgia,"Songti SC",serif;
+  --kai:"LXGW WenKai","Kaiti SC",KaiTi,serif;
+  --sans:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:"Roboto Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.75;-webkit-font-smoothing:antialiased}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.03;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+h1,h2,h3,h4,p,ul,ol,figure,pre{margin:0}
+ul,ol{padding:0;list-style:none}
+a{color:inherit;text-decoration:none}
+svg{display:block}
+:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--ink3)}
+
+/* 导航 */
+.nav{border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:20}
+.nav .in{display:flex;align-items:center;gap:18px;height:60px}
+.brandmark{display:flex;align-items:baseline;gap:8px;flex:none}
+.brandmark b{font-family:var(--serif);font-size:20px;font-weight:700}
+.brandmark span{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink3)}
+.crumb{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink3)}
+.crumb b{color:var(--ink);font-weight:500}
+.crumb i{font-style:normal;opacity:.6}
+.search{flex:1;max-width:320px;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 14px;color:var(--ink3);font-size:13.5px}
+.search kbd{margin-left:auto;font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;background:var(--bg)}
+.nav .btn{margin-left:auto}
+
+/* 按钮 */
+.btn{display:inline-flex;align-items:center;gap:7px;border-radius:99px;padding:8px 18px;font-size:14px;font-weight:500;line-height:1.3;border:1px solid transparent;background:transparent;cursor:pointer}
+.btn-primary{background:var(--brand);color:#fff}
+.btn-primary:hover{background:var(--brand-deep)}
+.btn-ghost{border-color:var(--line);color:var(--ink)}
+.btn-ghost:hover{border-color:var(--ink3)}
+
+/* 三栏 */
+.layout{display:grid;grid-template-columns:216px minmax(0,1fr) 232px;gap:40px;max-width:var(--page);margin:0 auto;padding:0 24px;align-items:start}
+.side{position:sticky;top:84px;padding:26px 0 40px}
+.side .grp{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);margin:18px 0 8px}
+.side a{display:block;font-size:14px;color:var(--ink3);padding:5px 10px;border-radius:var(--r-sm)}
+.side a:hover{color:var(--ink);background:var(--surface)}
+.side a.on{color:var(--brand);background:var(--brand-soft);font-weight:500}
+.side .ver{margin-top:20px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);font-size:12.5px;color:var(--ink3)}
+.side .ver b{display:block;color:var(--ink);font-size:13px;margin-bottom:3px}
+
+/* 正文 */
+.doc{padding:30px 0 72px;max-width:720px}
+.doc .kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--brand);margin-bottom:10px}
+.doc h1{font-family:var(--serif);font-size:34px;line-height:1.25;font-weight:700;letter-spacing:-.01em;margin-bottom:12px}
+.doc .lead{font-size:17px;color:var(--ink2);margin-bottom:16px}
+.meta{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--ink3);padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:26px}
+.avatar{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;font-weight:500}
+.meta .chip{margin-left:auto}
+.chip{display:inline-flex;align-items:center;gap:5px;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:12px;color:var(--ink3)}
+.progress{height:3px;background:var(--line2);border-radius:99px;overflow:hidden;margin-bottom:30px}
+.progress i{display:block;height:100%;width:38%;background:var(--brand)}
+.doc h2{font-family:var(--serif);font-size:24px;font-weight:700;letter-spacing:-.01em;margin:34px 0 10px;scroll-margin-top:80px}
+.doc h3{font-size:17px;font-weight:600;margin:22px 0 8px}
+.doc p{margin-bottom:14px;color:var(--ink2)}
+.doc ul.bul{margin:0 0 16px}
+.doc ul.bul li{position:relative;padding-left:20px;margin-bottom:7px;color:var(--ink2)}
+.doc ul.bul li::before{content:"";position:absolute;left:4px;top:10px;width:5px;height:5px;border-radius:50%;background:var(--brand)}
+.doc strong{color:var(--ink);font-weight:600}
+
+/* 提示框 */
+.callout{display:flex;gap:12px;background:var(--brand-soft);border-left:3px solid var(--brand);border-radius:var(--r-sm);padding:14px 16px;margin:18px 0}
+.callout .ic{flex:none;color:var(--brand);margin-top:2px}
+.callout b{display:block;color:var(--brand-deep);margin-bottom:3px}
+.callout p{margin:0;color:#6a3226;font-size:14px}
+
+/* 代码块 */
+.code{background:#22201c;color:#e8e4dc;border-radius:var(--r-md);margin:18px 0;overflow:hidden}
+.code .top{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid #35322c;font-size:12px;color:#9b968c;font-family:var(--mono)}
+.code .top i{width:3px;height:13px;border-radius:2px;background:var(--brand-2);display:block}
+.code .top em{font-style:normal;margin-left:auto}
+.code pre{padding:14px 16px;font-family:var(--mono);font-size:13px;line-height:1.7;overflow-x:auto}
+.code .k{color:#e0a08a}.code .s{color:#b6c98a}.code .n{color:#d9c48a}.code .c{color:#7d786f}
+
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
+.tbl th{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);font-weight:400;text-align:left;padding:10px 16px;border-bottom:1px solid var(--line)}
+.tbl td{padding:12px 16px;border-bottom:1px solid var(--line2);font-size:14px;color:var(--ink2);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td b{color:var(--ink);font-weight:600}
+.tbl .ok{color:#1f7a52}.tbl .no{color:#b03030}
+
+/* 引用 */
+.quote{border-left:3px solid var(--line);padding:4px 0 4px 18px;margin:18px 0;color:var(--ink2);font-family:var(--kai);font-size:17px;line-height:1.8}
+.quote span{display:block;font-family:var(--sans);font-size:13px;color:var(--ink3);margin-top:6px}
+
+/* 右栏 */
+.aside{position:sticky;top:84px;padding:26px 0 40px;font-size:13.5px}
+.aside .grp{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px}
+.aside a{display:block;color:var(--ink3);padding:3px 0}
+.aside a:hover{color:var(--ink)}
+.aside a.on{color:var(--brand)}
+.feedback{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:14px;margin-top:18px}
+.feedback b{display:block;font-size:13.5px;margin-bottom:8px}
+.feedback .row{display:flex;gap:8px}
+.feedback .btn{padding:5px 12px;font-size:13px;border-color:var(--line)}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.pager a{color:var(--ink3)}
+.pager a:hover{color:var(--ink)}
+
+/* 相关文档 + 评论 */
+.related{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:30px 0 40px}
+.related a{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
+.related a:hover{border-color:var(--ink3)}
+.related .kind{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--brand);margin-bottom:6px}
+.related b{display:block;font-size:15px;margin-bottom:5px}
+.related p{font-size:13px;color:var(--ink3);margin:0}
+.comments{border-top:1px solid var(--line);padding-top:26px}
+.comments h2{font-family:var(--serif);font-size:22px;margin:0 0 16px}
+.cmt{display:flex;gap:12px;padding:16px 0;border-bottom:1px solid var(--line2)}
+.cmt .body{flex:1}
+.cmt .body .who{display:flex;align-items:baseline;gap:8px;font-size:13.5px}
+.cmt .body .who b{font-weight:600}
+.cmt .body .who time{color:var(--ink3);font-size:12px}
+.cmt .body p{margin:6px 0 0;font-size:14px}
+.cmt .body .act{display:flex;gap:14px;margin-top:8px;font-size:12.5px;color:var(--ink3)}
+.cmt .body .act a:hover{color:var(--ink)}
+
+footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0 44px;font-size:13.5px;color:var(--ink3)}
+.foot-in{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;max-width:var(--page);margin:0 auto;padding:0 24px}
+.foot-in .fl{display:flex;gap:18px}
+.foot-in a:hover{color:var(--ink)}
+
+@media (max-width:1040px){
+  .layout{grid-template-columns:190px minmax(0,1fr)}
+  .aside{display:none}
+}
+@media (max-width:760px){
+  .layout{grid-template-columns:1fr;gap:0}
+  .side{display:none}
+  .doc h1{font-size:27px}
+  .related{grid-template-columns:1fr}
+  .crumb{display:none}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav"><div class="page in">
+  <div class="brandmark"><b>轻单</b><span>Qingdan</span></div>
+  <div class="crumb"><span>使用指南</span><i>/</i><b>把报价单发给客户</b></div>
+  <div class="search">
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+    搜文档
+    <kbd>⌘K</kbd>
+  </div>
+  <a class="btn btn-ghost" href="#copy">复制链接</a>
+</div></nav>
+
+<div class="layout">
+  <aside class="side">
+    <div class="grp">开始</div>
+    <a href="#">建第一份报价单</a>
+    <a href="#">选一个版式</a>
+    <a href="#">填金额与项目</a>
+    <div class="grp">发送与跟进</div>
+    <a class="on" href="#top">把报价单发给客户</a>
+    <a href="#">客户改价之后</a>
+    <a href="#">收款与对账</a>
+    <div class="grp">进阶</div>
+    <a href="#">多档位与套餐</a>
+    <a href="#">团队协作</a>
+    <div class="ver"><b>版本 2026.12</b>本文随功能更新，页面右上角有更新日期。</div>
+  </aside>
+
+  <article class="doc" id="top">
+    <p class="kicker">使用指南 · 第 3 篇</p>
+    <h1>把报价单发给客户</h1>
+    <p class="lead">发出去之前有六项要确认；客户回「能不能便宜点」时，有三种回法。发完之后，系统会替你记住每一步。</p>
+    <div class="meta">
+      <span class="avatar">林</span>
+      <span>林一 · 独立摄影师</span>
+      <span>·</span>
+      <span>8 分钟阅读</span>
+      <span class="chip num">更新于 2026-12-13</span>
+    </div>
+    <div class="progress"><i></i></div>
+
+    <h2 id="check">一、发出去之前，先确认这六项</h2>
+    <p>大多数「客户不回」不是价格问题，是报价单本身有让人犹豫的地方。按下面的表过一遍，五分钟能省掉后面几轮来回。</p>
+
+    <div class="callout">
+      <span class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v5M10 13.6v.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+      <div><b>先定金额，再定版式</b><p>很多人反过来做：先挑好看的模板，再往里填数字，结果版式挤不下真实项目。轻单的做法是先写清项目与金额，版式会自己适配。</p></div>
+    </div>
+
+    <table class="tbl">
+      <thead><tr><th>检查项</th><th>怎么确认</th><th>不合格的样子</th></tr></thead>
+      <tbody>
+        <tr><td><b>项目写的是客户的目标</b></td><td>读一遍，客户能说出他要买什么</td><td class="no">「摄影服务」这种品类名</td></tr>
+        <tr><td><b>金额与交付物一一对应</b></td><td>每一行都有交付物和天数</td><td class="no">一个总数，下面没有明细</td></tr>
+        <tr><td><b>有截止日期</b></td><td>客户知道什么时候交付</td><td class="no">没有日期</td></tr>
+        <tr><td><b>条款不超过一页</b></td><td>客户能一分钟读完</td><td class="no">附了四页合同</td></tr>
+        <tr><td><b>付款方式明确</b></td><td>客户知道怎么付、什么时候付</td><td class="no">只写「可协商」</td></tr>
+        <tr><td><b>有一个联系人</b></td><td>抬头写的是真名</td><td class="no">「尊敬的客户」</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="send">二、发出去的三种方式</h2>
+    <p>链接是主渠道，附件是补充，邮件是通知。三者可以同时用，但别只发附件。</p>
+    <ul class="bul">
+      <li><strong>链接</strong> —— 客户打开就能填金额、点确认，全程不需要注册。发之前先自己用无痕窗口点一遍。</li>
+      <li><strong>PDF</strong> —— 只在客户明确要存档时发。轻单里的 PDF 带单号，方便以后对账。</li>
+      <li><strong>微信/邮件</strong> —— 一句话说明就行：「链接在上面，金额那栏你直接改，改完点确认就行。」</li>
+    </ul>
+
+    <div class="code">
+      <div class="top"><i></i>分享文案示例<span>zh-Hans</span></div>
+      <pre><span class="c">// 客户只会看第一行，别把三件文书都解释一遍</span>
+<span class="k">链接</span>: https://qingdan.example/q/QU-2026-0412
+<span class="k">金额</span>: 你直接改，改完点确认
+<span class="k">有效期</span>: 14 天</pre>
+    </div>
+
+    <h2 id="reply">三、客户说「能不能便宜点」</h2>
+    <p>这是最常见的一句。别直接降价，也别解释成本。按情况选一种回法：</p>
+
+    <h3>情况一：还有余量</h3>
+    <p>直接改金额，在行下面写清楚少了什么。降价要换东西，这是唯一能长期做的做法。</p>
+
+    <div class="quote">
+      「跟拍摄从 3 天改成 2 天，费用相应改成 ¥9,600，其余不变。需要我把拍摄范围也同步改一下吗？」
+      <span>—— 常见写法</span>
+    </div>
+
+    <h3>情况二：余量不大</h3>
+    <p>不降价，改交付方式。比如把「精修 60 张」改成「精修 40 张」，总额不动，但客户拿到的东西变具体了。</p>
+
+    <h3>情况三：确实没有余量</h3>
+    <p>给一个替代方案，而不是一句「不能少」。比如「这一档是这个价，下一档 ¥18,000 换 3 天加 100 张精修，要看吗？」——把选择权交给客户，比拒绝更容易谈下去。</p>
+
+    <div class="callout">
+      <span class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M10 2.5l6 3v5c0 4-2.6 6.4-6 7.4-3.4-1-6-3.4-6-7.4v-5l6-3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.4 9.8l1.9 1.9 3.4-3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <div><b>客户改过的每一版都留着</b><p>轻单会记录谁在什么时候改了哪一栏。谈崩了不用凭记忆，版本时间线能直接翻给对方看。</p></div>
+    </div>
+
+    <h2 id="after">四、发完之后</h2>
+    <p>客户点「接受报价」，合同按对应条款自动生成，你只需要确认收款方式。逾期 3 天系统会自动提醒双方 —— 这一步不用你手动催。</p>
+
+    <div class="related">
+      <a href="#"><div class="kind">下一步</div><b>客户改价之后</b><p>三种回法与版本记录</p></a>
+      <a href="#"><div class="kind">相关</div><b>收款与对账</b><p>微信、支付宝、对公三种方式</p></a>
+      <a href="#"><div class="kind">模板</div><b>按行业选版式</b><p>摄影、设计、婚礼三类</p></a>
+    </div>
+
+    <div class="comments">
+      <h2>留言 <span class="muted" style="font-size:14px;font-family:var(--sans);font-weight:400">· 2 条</span></h2>
+      <div class="cmt">
+        <span class="avatar">周</span>
+        <div class="body">
+          <div class="who"><b>周野</b><time>2 天前</time></div>
+          <p>情况三那个写法抄了。客户真的顺着往下选了 18,000 那档，反而多赚了一千。</p>
+          <div class="act"><a href="#">有用 · 3</a><a href="#">回复</a></div>
+        </div>
+      </div>
+      <div class="cmt">
+        <span class="avatar">阿</span>
+        <div class="body">
+          <div class="who"><b>阿柯</b><time>5 天前</time></div>
+          <p>想问婚礼单要不要单独列「跟妆」和「摄影」两行？分开列客户好比较。</p>
+          <div class="act"><a href="#">有用 · 1</a><a href="#">回复</a></div>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <aside class="aside">
+    <div class="grp">本页目录</div>
+    <a class="on" href="#check">一、发出去之前</a>
+    <a href="#send">二、发出去的三种方式</a>
+    <a href="#reply">三、客户说能不能便宜点</a>
+    <a href="#after">四、发完之后</a>
+    <div class="feedback">
+      <b>这篇有用吗？</b>
+      <div class="row">
+        <button class="btn" type="button">有用 · 12</button>
+        <button class="btn" type="button">没用</button>
+      </div>
+    </div>
+    <div class="pager">
+      <a href="#">← 填金额与项目</a>
+      <a href="#">客户改价之后 →</a>
+    </div>
+  </aside>
+</div>
+
+<footer><div class="foot-in">
+  <div class="brandmark"><b>轻单</b><span>Qingdan</span></div>
+  <div class="fl"><a href="#">使用指南</a><a href="#">模板</a><a href="#">状态</a><a href="#">隐私政策</a></div>
+  <div>杭州 · hello@qingdan.example</div>
+</div></footer>
+</body>
+</html>
