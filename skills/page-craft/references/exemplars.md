@@ -53,6 +53,8 @@
 | 入场编排 / 滚动揭示 | §inView§ 触发 + §animate§ 关键帧，**带位置兜底扫描**（快速滚动不会跳过元素） |
 | 数字上数 | §animate(0, target, { onUpdate })§，金额 / 指标 / 合计；**duration 单位是秒**，毫秒要先换算 |
 | 行错峰 | §animate(cells, …, { delay: index × 55ms })§；翻页 / 换标签新增的行由 MutationObserver 点亮 |
+| 区块序列落位 | 容器标 §data-sequence§，子元素按 80ms 步进依次落位（24px 位移）—— 侧栏菜单、统计卡、功能卡这类一组内容用 |
+| 弹层与标签页切换 | §--tw-duration: 220ms§ + §--tw-ease: cubic-bezier(.22,1,.36,1)§，面板淡入上移 6px |
 | 顶部进度条 | §useScroll().scrollYProgress§ → §<motion.span style={{ scaleX }} />§ |
 | 导航变实底 | §useScroll§ + §useMotionValueEvent§（80px） |
 | 回到顶部 | §AnimatePresence§ + §initial/animate/exit§，阈值 = **可滚动高度 × 40%**（下限 120px） |
