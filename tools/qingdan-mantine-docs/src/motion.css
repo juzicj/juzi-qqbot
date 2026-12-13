@@ -2,13 +2,20 @@
 
 [data-reveal] {
   opacity: 0;
-  transform: translateY(var(--rise, 16px));
+  transform: translate3d(0, var(--px, 0px), 0) translateY(var(--rise, 16px));
 }
 
 [data-reveal].done {
   opacity: 1;
-  transform: translateY(var(--rise, 0px));
+  transform: translate3d(0, var(--px, 0px), 0) translateY(var(--rise, 0px));
   transition: border-color 0.25s ease;
+}
+
+/* 分层跟随：标 data-parallax 的层随滚动按速度移动，位移写进 --px */
+[data-parallax] {
+  transform: translate3d(0, var(--px, 0px), 0);
+  transition: border-color 0.25s ease;
+  will-change: transform;
 }
 
 /* 表格逐行滑入：初始透明，由 Motion 逐行错峰点亮 */
@@ -23,12 +30,12 @@
 
 /* 卡片 hover 上浮：轻微位移 + 边框加深，不要大阴影 */
 .motion-lift {
-  transform: translateY(var(--rise, 0px));
+  transform: translate3d(0, var(--px, 0px), 0) translateY(var(--rise, 0px));
   transition: transform 0.25s ease, border-color 0.25s ease;
 }
 
 .motion-lift:hover {
-  transform: translateY(-3px);
+  transform: translate3d(0, var(--px, 0px), 0) translateY(-3px);
   border-color: #c9c1b0;
 }
 

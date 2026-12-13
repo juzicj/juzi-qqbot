@@ -72,6 +72,8 @@ a{color:inherit;text-decoration:none}
 
 /* ===== 动效（按研究总结的时长与缓动） ===== */
 @keyframes rise{to{opacity:1;transform:none}}
+/* 分层跟随：标 data-parallax 的层随滚动按速度移动，位移写进 --px */
+[data-parallax]{transform:translate3d(0,var(--px,0px),0);will-change:transform}
 [data-reveal]{opacity:0;transform:translateY(12px)}
 [data-reveal].in{animation:rise .4s var(--ease) forwards}
 .w{display:inline-block;opacity:0;transform:translateY(16px);animation:rise .42s var(--ease) forwards;animation-delay:var(--d,0ms)}
@@ -257,7 +259,7 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
 
 <main id="top">
   <section class="page hero">
-    <div>
+    <div data-parallax="0.03">
       <p class="eyebrow" data-reveal>给自由职业者的单页文书</p>
       <h1><span class="w-mask"><span class="w">报价、</span></span><span class="w-mask"><span class="w"><span class="mark">合同</span>、</span></span><span class="w-mask"><span class="w">收款，</span></span><br><span class="w-mask"><span class="w">一个链接发出去。</span></span></h1>
       <p class="lede" data-reveal style="--d:300ms">给摄影师、设计师、翻译和手艺人。三份文书合成一个能点开的单页，客人填金额、按确认、付款，剩下的归你。</p>
@@ -274,7 +276,7 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
     </div>
 
     <div class="doc" id="doc" data-reveal style="--d:200ms">
-      <div class="card">
+      <div class="card" data-parallax="0.06">
         <header class="card-header">
           <h3 class="card-title">报价单</h3>
           <p class="card-description num">QU-2026-0412</p>
@@ -306,7 +308,7 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
     </div>
   </section>
 
-  <section class="band"><div class="page"><div class="stats">
+  <section class="band" data-parallax="0.04"><div class="page"><div class="stats">
     <div class="stat" data-reveal>
       <div class="row"><span class="lbl">本月已收款</span><i data-lucide="receipt" class="lic"></i></div>
       <div class="v num" data-count="86400" data-prefix="¥">¥86,400</div>
@@ -333,7 +335,7 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
     </div>
   </div></div></section>
 
-  <section class="proof" id="proof">
+  <section class="proof" id="proof" data-parallax="0.05">
   <div class="page"><p class="proof-label">他们用轻单做这些</p></div>
   <div class="marquee" data-marquee>
     <div class="track">
@@ -349,7 +351,7 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
   </div>
 </section>
 
-<section class="page sec features" id="how">
+<section class="page sec features" id="how" data-parallax="0.025">
     <div>
       <h2 data-reveal>它替你干的，<br>是这三件事</h2>
       <p class="note" data-reveal style="--d:80ms">不是一个大而全的工作台。报价、合同、收款，各自独立，谁也不挡着谁。</p>
@@ -379,7 +381,7 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
     </div>
   </section>
 
-  <section class="page pricing" id="price">
+  <section class="page pricing" id="price" data-parallax="0.03">
     <h2 data-reveal>价格</h2>
     <p class="note" data-reveal style="--d:80ms">先用免费版做完一份报价单，再决定要不要继续。</p>
     <table class="price">
@@ -392,7 +394,7 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
     </table>
   </section>
 
-  <section class="page faq" id="faq">
+  <section class="page faq" id="faq" data-parallax="0.035">
     <h2 data-reveal>常见问题</h2>
     <div class="faq-grid">
       <div class="faq-card" data-reveal>
@@ -414,7 +416,7 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
   </section>
 </main>
 
-<footer><div class="page foot-in">
+<footer data-parallax="0.02"><div class="page foot-in">
   <a class="logo" href="#top">轻单<span>Qingdan</span></a>
   <div class="fl">
     <a href="#how">怎么用</a><a href="#price">价格</a><a href="#faq">常见问题</a>
@@ -532,6 +534,41 @@ footer{border-top:1px solid var(--border);margin-top:var(--s10);padding-block:va
   if (topBtn) topBtn.addEventListener('click', function(){
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
   });
+  // 分层跟随：不同层随滚动按不同速度移动（视差感），幅度封顶 ±40px，缓动跟随不生硬
+  var plLayers = [];
+  document.querySelectorAll('[data-parallax]').forEach(function(el){
+    var sp = parseFloat(el.getAttribute('data-parallax')) || 0;
+    if (sp) plLayers.push({ el: el, speed: sp, cur: 0 });
+  });
+  var plRunning = false;
+  function plTick(){
+    var vh = window.innerHeight;
+    var moving = false;
+    for (var q2 = 0; q2 < plLayers.length; q2++){
+      var L = plLayers[q2];
+      var rc = L.el.getBoundingClientRect();
+      if (rc.bottom < -300 || rc.top > vh + 300) continue;
+      var dist = rc.top + rc.height / 2 - vh / 2;
+      var tgt = -dist * L.speed;
+      if (tgt > 40) tgt = 40;
+      if (tgt < -40) tgt = -40;
+      L.cur += (tgt - L.cur) * 0.16;
+      if (Math.abs(tgt - L.cur) > 0.1) moving = true;
+      L.el.style.setProperty('--px', L.cur.toFixed(2) + 'px');
+    }
+    if (moving) requestAnimationFrame(plTick);
+    else plRunning = false;
+  }
+  function plStart(){
+    if (plRunning) return;
+    plRunning = true;
+    requestAnimationFrame(plTick);
+  }
+  if (plLayers.length && !reduce){
+    window.addEventListener('scroll', plStart, { passive: true });
+    window.addEventListener('resize', plStart);
+    plStart();
+  }
   // 接受报价：内容状态变化 —— 按钮落成「已接受」，合计行变色
   var acceptBtn = document.getElementById('acceptBtn');
   if (acceptBtn) {

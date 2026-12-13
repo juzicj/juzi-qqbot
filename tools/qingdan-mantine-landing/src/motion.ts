@@ -178,6 +178,79 @@ export function useShowBackToTop(): boolean {
  * Motion 的 inView 负责「刚好进入视口」；滚动兜底负责补上快速滚动时被跳过的元素，
  * 保证任何滚动位置都不会有元素卡在 opacity: 0。
  */
+
+/* ================= 分层跟随（视差感） ================= */
+
+/**
+ * 让标了 data-parallax="<速度>" 的层随滚动以不同速率移动：
+ * 元素中心越偏离视口中心，移动越多；速度越大走得越快，幅度封顶 ±40px。
+ * 位移写进 --px 变量，由 CSS 的 transform 统一合成，和入场动画互不干扰。
+ */
+export function useParallaxScope(): void {
+  const reduced = useReducedMotion()
+
+  useEffect(() => {
+    if (reduced) return
+
+    type Layer = { el: HTMLElement; speed: number; cur: number }
+    const layers: Layer[] = []
+
+    const collect = () => {
+      document.querySelectorAll<HTMLElement>('[data-parallax]').forEach((el) => {
+        if (layers.some((l) => l.el === el)) return
+        const speed = Number.parseFloat(el.getAttribute('data-parallax') || '0') || 0
+        if (!speed) return
+        layers.push({ el, speed, cur: 0 })
+      })
+    }
+
+    let frame = 0
+    let running = false
+
+    const tick = () => {
+      let moving = false
+      const vh = window.innerHeight
+      for (const layer of layers) {
+        const rect = layer.el.getBoundingClientRect()
+        if (rect.bottom < -300 || rect.top > vh + 300) continue
+        const distance = rect.top + rect.height / 2 - vh / 2
+        const target = Math.max(-40, Math.min(40, -distance * layer.speed))
+        layer.cur += (target - layer.cur) * 0.16
+        if (Math.abs(target - layer.cur) > 0.1) moving = true
+        layer.el.style.setProperty('--px', layer.cur.toFixed(2) + 'px')
+      }
+      if (moving) {
+        frame = requestAnimationFrame(tick)
+      } else {
+        running = false
+      }
+    }
+
+    const onScroll = () => {
+      if (running) return
+      running = true
+      frame = requestAnimationFrame(tick)
+    }
+
+    collect()
+    const mutation = new MutationObserver(() => {
+      collect()
+      onScroll()
+    })
+    mutation.observe(document.body, { childList: true, subtree: true })
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    onScroll()
+
+    return () => {
+      mutation.disconnect()
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [reduced])
+}
 export function useRevealScope(): void {
   const reduced = useReducedMotion()
 

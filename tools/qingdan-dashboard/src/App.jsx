@@ -9,12 +9,13 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 
 import { MotionChrome } from "./motion-ui"
-import { useRevealScope } from "./motion"
+import { useParallaxScope, useRevealScope } from "./motion"
 
 import data from "@/components/dashboard/data.json"
 
 export default function App() {
   useRevealScope()
+  useParallaxScope()
 
   return (
     <ThemeProvider attribute="class" forcedTheme="light" disableTransitionOnChange>
@@ -28,13 +29,15 @@ export default function App() {
         <SidebarInset>
           <SiteHeader />
           <div className="flex flex-1 flex-col">
-            <div className="@container/main flex flex-1 flex-col gap-2">
+            <div className="@container/main flex flex-1 flex-col gap-2" data-parallax="0.012">
               <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
                 <SectionCards />
-                <div className="px-4 lg:px-6">
+                <div className="px-4 lg:px-6" data-parallax="0.04">
                   <ChartAreaInteractive />
                 </div>
-                <DataTable data={data} />
+                <div data-parallax="0.02">
+                  <DataTable data={data} />
+                </div>
               </div>
             </div>
           </div>
