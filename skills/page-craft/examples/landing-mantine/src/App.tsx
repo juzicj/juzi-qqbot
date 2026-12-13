@@ -104,16 +104,16 @@ export default function App() {
       <div data-parallax="0.05">
         <HeroBullets />
       </div>
-      <div data-parallax="0.035">
+      <div data-parallax="0.04">
         <StatsGrid />
       </div>
-      <div data-parallax="0.025">
+      <div data-parallax="0.03">
         <FeaturesTitle />
       </div>
-      <div data-parallax="0.03">
+      <div data-parallax="0.035">
         <Pricing />
       </div>
-      <div data-parallax="0.035">
+      <div data-parallax="0.045">
         <FaqWithHeader />
       </div>
       <FooterSimple />

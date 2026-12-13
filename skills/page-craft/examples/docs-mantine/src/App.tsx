@@ -55,7 +55,7 @@ export default function App() {
             <div style={{ position: 'sticky', top: 78 }}><TableOfContents /></div>
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 6 }}>
-            <div data-parallax="0.025">
+            <div data-parallax="0.03">
               <Article />
             </div>
           </Grid.Col>
