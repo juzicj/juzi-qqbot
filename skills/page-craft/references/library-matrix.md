@@ -65,6 +65,7 @@ Motion Primitives / Magic UI 是组件层（负责视觉效果）。引擎层只
 | 顶部阅读进度条 | `useScroll().scrollYProgress` → `<motion.span style={{ scaleX: progress }} />` |
 | 回到顶部按钮 | `AnimatePresence` + `initial/animate/exit`，阈值 = 可滚动高度 × 40%（至少 120px） |
 | 减少动态效果 | `useReducedMotion()` → 直接落到终态，不做补间 |
+| 分层跟随（视差感） | 容器标 `data-parallax="<速度>"`，随滚动按速度移动，位移写进 `--px` 与入场位移合成；孤立物件最快 / 内容层居中 / 区块底最慢；幅度封顶 ±90px；相邻层速度差 ≤ 0.01；交付前扫压盖（重叠 ≤ 4px）；明显可感的门槛是每滚一格位移 ≥ 8px、层间落差 ≥ 30px |
 
 代价：React 主包原始体积约 +130KB（dashboard 1.15MB → 1.28MB，gzip 后 392KB）。换来的是错峰、退出动画、
 滚动进度、减少动效这四件事不用手写 rAF 与 IntersectionObserver。
@@ -92,7 +93,7 @@ Tremor、Nivo、Frappe Charts、uPlot、Lightweight Charts、ApexCharts、Charti
 | Animate.css | Hippocratic 2.1 | 不是 MIT，且两年多没更新 |
 | Typed.js | GPL-3.0 | 传染性，商业另有许可 |
 | ScrollReveal | GPL-3.0 | 传染性，商业另有许可 |
-| Lenis / Locomotive Scroll | MIT | 平滑滚动 / 视差（**视差在默认档里要删**） |
+| Lenis / Locomotive Scroll | MIT | 平滑滚动（视差改用我们自己的 `data-parallax` 分层跟随，见本文件 Motion 一节） |
 | Rough Notation | MIT | 手绘标注 |
 
 ## 五、许可红线（别踩）
