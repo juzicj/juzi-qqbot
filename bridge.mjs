@@ -2001,6 +2001,8 @@ function readImageAsDataUrl(filePath) {
  * 用 ffmpeg 而不是 sharp：桥是零依赖单文件，跑在 /opt/qqbot 下没有 node_modules，
  * sharp 在 dsh 自己的目录里 import 不到。ffmpeg 服务器上本来就装了（还带 rubberband）。
  * 缩放用同步子进程：图最多两张，每次最多几秒，串行等一下比引入异步管道简单得多。
+ * 超时给 8 秒：桥是单线程的，同步子进程期间其他会话都在等，
+ * 而缩放本来就是亚秒级的事，超时了原样带图也一样能用。
  * ffmpeg 不可用就原样带（受 5MB 上限保护）。
  */
 async function prepareVisionImage(filePath) {
@@ -2013,7 +2015,7 @@ async function prepareVisionImage(filePath) {
       '-y', '-loglevel', 'error', '-i', abs,
       '-vf', `scale='min(${VISION_MAX_SIDE},iw)':-2`,
       '-q', '4', out,
-    ], { timeout: 20_000, stdio: ['ignore', 'ignore', 'ignore'] })
+    ], { timeout: 8_000, stdio: ['ignore', 'ignore', 'ignore'] })
     const buf = fs.readFileSync(out)
     try { fs.unlinkSync(out) } catch { /* 删不掉就留着，tmp 会清 */ }
     if (!buf || buf.length < 200) return raw
