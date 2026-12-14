@@ -104,7 +104,7 @@
 安装（需要时再装，装之前按任务规范确认）：
 
 ```bash
-npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-forward"
+npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"
 claude plugin install unslop --marketplace heydamir/unslop
 ```
 
