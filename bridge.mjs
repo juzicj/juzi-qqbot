@@ -1961,14 +1961,88 @@ function directPush(key, role, content) {
   directHistory.set(key, list)
 }
 
+/**
+ * 把本地图片读成 data URL，给裸 API 的多模态 content 用。
+ *
+ * 2026-12-15：原来这条路是死的 —— 提示词里写着「用 read_image 打开看一眼」，
+ * 但裸 API 没有工具调用能力，read_image 也没注册进 dsh profile（dsh-tool-fs 没挂），
+ * 所以她根本打不开，只能说「我看不见」。
+ * 实测 DeepSeek 的 chat/completions 直接吃 image_url（deepseek-chat 也能），
+ * 于是不用挂任何工具链，直接把图塞进 messages 就行。
+ *
+ * 为什么要缩放：一张手机照片 base64 后能到几 MB，token 费得离谱。
+ * 缩到长边 1024 足够她看清内容，体积能降一个量级。
+ */
+const VISION_MAX_BYTES = 5 * 1024 * 1024      // 单张上限，和旧的 lookable 规则一致
+const VISION_MAX_SIDE = 1024                 // 缩放后长边
+const VISION_MAX_COUNT = 2                   // 一次最多几张
+
+const VISION_MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' }
+
+/** 一张本地图 → { mime, dataUrl }。读不了就返回 null，不抛。 */
+function readImageAsDataUrl(filePath) {
+  try {
+    const abs = path.isAbsolute(filePath) ? filePath : path.join(cfg.dsh.cwd, filePath)
+    const ext = path.extname(abs).toLowerCase()
+    const mime = VISION_MIME[ext]
+    if (!mime) return null
+    const st = fs.statSync(abs)
+    if (!st.isFile() || st.size > VISION_MAX_BYTES) return null
+    const buf = fs.readFileSync(abs)
+    return { mime, dataUrl: `data:${mime};base64,${buf.toString('base64')}` }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 读一张图并按需缩放，返回 data URL。
+ *
+ * 用 ffmpeg 而不是 sharp：桥是零依赖单文件，跑在 /opt/qqbot 下没有 node_modules，
+ * sharp 在 dsh 自己的目录里 import 不到。ffmpeg 服务器上本来就装了（还带 rubberband）。
+ * 缩放用同步子进程：图最多两张，每次最多几秒，串行等一下比引入异步管道简单得多。
+ * ffmpeg 不可用就原样带（受 5MB 上限保护）。
+ */
+async function prepareVisionImage(filePath) {
+  const raw = readImageAsDataUrl(filePath)
+  if (!raw) return null
+  try {
+    const abs = path.isAbsolute(filePath) ? filePath : path.join(cfg.dsh.cwd, filePath)
+    const out = path.join(os.tmpdir(), `vision-${process.pid}-${Date.now()}.jpg`)
+    const r = execFileSync('ffmpeg', [
+      '-y', '-loglevel', 'error', '-i', abs,
+      '-vf', `scale='min(${VISION_MAX_SIDE},iw)':-2`,
+      '-q', '4', out,
+    ], { timeout: 20_000, stdio: ['ignore', 'ignore', 'ignore'] })
+    const buf = fs.readFileSync(out)
+    try { fs.unlinkSync(out) } catch { /* 删不掉就留着，tmp 会清 */ }
+    if (!buf || buf.length < 200) return raw
+    return { mime: 'image/jpeg', dataUrl: `data:image/jpeg;base64,${buf.toString('base64')}` }
+  } catch {
+    return raw
+  }
+}
+
 /** 直连 DeepSeek 跑一轮，返回纯文本。失败直接抛，由调用方退回 dsh。 */
-async function runDirectApi(task, key) {
+async function runDirectApi(task, key, imageFiles = []) {
   const apiKey = directApiKey()
   if (!apiKey) throw new Error('没有 DEEPSEEK_API_KEY')
+  // 有图就用多模态 content；没有图就走原来的纯文本，两条路的 history 格式保持一致。
+  let userContent = task
+  const parts = []
+  for (const f of (imageFiles || []).slice(0, VISION_MAX_COUNT)) {
+    const img = await prepareVisionImage(f)
+    if (!img) continue
+    parts.push({ type: 'image_url', image_url: { url: img.dataUrl } })
+  }
+  if (parts.length > 0) {
+    userContent = [{ type: 'text', text: task }, ...parts]
+    log(`VISION 带图 ${parts.length} 张进 API`)
+  }
   const messages = [
     { role: 'system', content: personaText() },
     ...(directHistory.get(key) ?? []),
-    { role: 'user', content: task },
+    { role: 'user', content: userContent },
   ]
   const res = await fetch(DIRECT_CONFIG.baseUrl, {
     method: 'POST',
@@ -1994,9 +2068,29 @@ async function runDirectApi(task, key) {
   return text
 }
 
-/** 回复统一入口：先走裸 API（省钱），不行再用 dsh（有工具、稳）。 */
-async function runReply(task, key, sessionId) {
+/**
+ * 回复统一入口：先走裸 API（省钱），不行再用 dsh（有工具、稳）。
+ *
+ * 2026-12-15：加了 imageFiles —— 这一轮如果带照片，就把图一起送进去，
+ * 她能真的看见。裸 API 这条路没有工具调用能力，所以图必须直接进 messages。
+ *
+ * 降级顺序很重要：
+ *   1. 带图调 API 失败 → 退回纯文本再调一次（这一轮消息不能丢）
+ *   2. 纯文本也失败 → 退 dsh
+ * dsh 那条路没有挂 tool-fs，read_image 不可用，所以带图时 dsh 兜底只能给纯文本。
+ */
+async function runReply(task, key, sessionId, imageFiles = []) {
+  const imgs = (imageFiles || []).filter(Boolean)
   if (DIRECT_CONFIG.enabled) {
+    if (imgs.length > 0) {
+      try {
+        const text = await runDirectApi(task, key, imgs)
+        log(`DIRECT ok ${String(text.length)}字（带图）`)
+        return { text, sessionId: null }
+      } catch (error) {
+        log('WARN 带图调用失败，退回纯文本：' + String(error.message).slice(0, 120))
+      }
+    }
     try {
       const text = await runDirectApi(task, key)
       log(`DIRECT ok ${String(text.length)}字`)
@@ -4974,9 +5068,12 @@ async function handleMessageCore(event, extra = {}) {
 
   // 图片落到工作区，让她自己看
   const savedImages = await saveIncomingImages(images)
+  // 2026-12-15：这一轮要真正传给模型的图片（绝对路径，最多两张）。
+  // 裸 API 没有工具调用能力，图必须直接进 messages —— 原来那句「用 read_image 打开」
+  // 是骗人的（read_image 没挂进 dsh profile），所以她以前只能说自己看不见。
+  let visionFiles = []
   if (savedImages.length > 0) {
-    // 2026-11-07：恢复"看图"。11-01 的桥日志里她确实调过 read_image（"电梯停在 7 楼"就是这么看出来的），
-    // 11-06 被改成只认字。现在只在私聊、只对照片、最多两张、单张 ≤5MB 时允许看；表情包和群里还是只认字。
+    // 只在私聊、只对照片、最多两张、单张 ≤5MB 时允许看；表情包和群里还是只认字。
     const lookable = []
     if (!isGroup) {
       for (const f of savedImages.slice(0, 2)) {
@@ -4986,6 +5083,8 @@ async function handleMessageCore(event, extra = {}) {
         } catch { /* 读不到就跳过 */ }
       }
     }
+    // 存成绝对路径，后面拼 data URL 时不用再猜工作区在哪
+    visionFiles = lookable.map(f => (path.isAbsolute(f) ? f : path.join(cfg.dsh.cwd, f)))
     const ocrTexts = []
     const ocrTargets = lookable.length > 0 ? lookable : savedImages.slice(0, 2)
     for (const f of ocrTargets) {
@@ -4994,10 +5093,12 @@ async function handleMessageCore(event, extra = {}) {
       if (txt !== '') ocrTexts.push(txt)
     }
     if (lookable.length > 0) {
-      task += `\n\n【他发了 ${savedImages.length} 张照片，存在工作区：${lookable.map(f => `「${f}」`).join(' ')}。`
-        + `想看就用 read_image 打开看一眼（最多看 ${lookable.length} 张）。`
-        + '看见了就按你看到的接话，像朋友那样挑一句说，别逐条描述画面；'
-        + '打不开、看不清就直说"这个我打不开"，别编。】'
+      // 2026-12-15：图会直接进 API，她能真的看见。
+      // 原来写「用 read_image 打开看一眼」——那个工具没挂进 profile，是假的；
+      // 她照着说会去找一个不存在的工具，然后只能回「我打不开」。
+      task += `\n\n【他发了 ${savedImages.length} 张照片，你**已经能直接看见**（最多 ${lookable.length} 张）。`
+        + '按你看见的说，像朋友那样挑一句接，别逐条描述画面、别罗列细节；'
+        + '看不清就直说看不清，别编。】'
       if (ocrTexts.length > 0) task += `\n【图上认出的字：${ocrTexts.map(x => `「${x}」`).join(' ')}】`
       log(`LOOK ${lookable.length} 张可看：${lookable.join(', ').slice(0, 60)}`)
     } else if (ocrTexts.length > 0) {
@@ -5638,7 +5739,8 @@ ${numbered}
       let sessionId = sessions[key]
       let result
       try {
-        result = await runReply(task, key, sessionId)
+        // 2026-12-15：这一轮有照片就把图带进去，她能真的看见。
+        result = await runReply(task, key, sessionId, visionFiles)
       } catch (error) {
         const blob = `${error.stderr ?? ''}${error.message}`
         // ① 会话 id 失忆（被清理掉）→ 丢掉映射重开一轮
