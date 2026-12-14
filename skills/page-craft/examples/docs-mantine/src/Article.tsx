@@ -22,6 +22,7 @@ const bullet = (t: string, index: number) => (
 export function Article() {
   return (
     <article style={{ paddingBottom: 40 }}>
+      <div data-parallax="0.055">
       <Text size="xs" c="brand" tt="uppercase" fw={700} lts="0.14em" mb={8} data-reveal style={delay(0)}>
         使用指南 · 第 3 篇
       </Text>
@@ -40,6 +41,7 @@ export function Article() {
         </Text>
         <Badge variant="light" color="gray" radius="xl">更新于 2026-12-13</Badge>
       </Group>
+      </div>
       <Divider mb={28} />
 
       <Title order={2} id="check" mb={10} data-reveal>

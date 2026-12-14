@@ -55,14 +55,14 @@ export default function App() {
             <div style={{ position: 'sticky', top: 78 }}><TableOfContents /></div>
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 6 }}>
-            <div data-parallax="0.03">
+            <div data-parallax="0.028">
               <Article />
             </div>
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 3 }}>
             <div style={{ position: 'sticky', top: 78 }}>
               <TableOfContentsFloating />
-              <Paper withBorder radius="md" p="md" mt="md" bg="#fdfcf9" className="motion-lift" data-reveal style={delay(120)}>
+              <Paper withBorder radius="md" p="md" mt="md" bg="#fdfcf9" className="motion-lift" data-reveal data-parallax="0.05" style={delay(120)}>
                 <Text size="sm" fw={600} mb={10}>这篇有用吗？</Text>
                 <Group gap={8}>
                   <Button
@@ -88,7 +88,7 @@ export default function App() {
 
         <div style={{ maxWidth: 720, margin: '0 auto', paddingBottom: 48 }}>
           <Title order={2} mb={16} data-reveal>相关文档</Title>
-          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md" mb={40}>
+          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md" mb={40} data-parallax="0.028">
             {related.map((c, index) => (
               <Paper
                 key={c[1]}
