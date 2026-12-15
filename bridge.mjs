@@ -5435,7 +5435,20 @@ ${numbered}
     task += stickerText
   }
   if (cfg.image.enable) {
-    task += `\n\n【想发真图就这样：先把图存到工作区（比如 图片\\猫.jpg），再单独一行写 [图：图片\\猫.jpg]。只能发工作区里的图，一张不超过 ${cfg.image.maxMb}MB。】`
+    // 2026-12-15：只在**真有图可发**时才诱导她写 [图：...]。
+    // 原来只要 image.enable 就教她写这个标记，但她服务器上没有画图能力
+    //（draw.enable=false），也没有那张图 —— 于是她写了 [图：图片\\猫.jpg]，
+    // 图发不出去、正文又是空的，整条消息凭空消失（2026-12-15 实测）。
+    // 现在把工作区里现成的真图列给她，路径用正斜杠（跨平台，Windows 上也能用）。
+    const realPics = listRealPictures()
+    if (realPics.length > 0) {
+      const shownPics = realPics.slice(0, 8)
+      task += `\n\n【你手头有这几张真图，要发就单独一行写 [图：${shownPics[0]}]（一张不超过 ${cfg.image.maxMb}MB）。`
+        + `可用的：${shownPics.join('、')}。**别写工作区里没有的文件名**，写了也发不出去。】`
+    } else {
+      task += `\n\n【你没有能发出去的真图（工作区里一张都没有），`
+        + '所以**不要写 [图：...]**，那是发不出去的。只用文字和表情。】'
+    }
   }
   // 曲库：让她知道自己会唱哪几首，被问到时别乱说
   {
@@ -5814,6 +5827,18 @@ ${numbered}
       if (correction !== '' && reply.text !== '') {
         rememberCorrection(text, reply.text)
       }
+      // 2026-12-15：静默兜底。
+      // 模型只写了 [图：xxx.jpg]（那张图不存在），正文又是空的 ——
+      // 图发不出去、文字也不发，这一轮就凭空消失了，他那边看着就是「她不回消息了」。
+      // 现在记住媒体实际发出去几张；如果正文空、媒体也没有、语音也没有，
+      // 就补一句兜底的话，绝不让整轮静默。
+      const mediaSent = await sendMedia(target, reply)
+      const hasVoice = (reply.voices ?? []).length > 0 && cfg.voice.enable
+      const hasSing = (reply.sings ?? []).length > 0
+      if (reply.text === '' && mediaSent === 0 && !hasVoice && !hasSing && !isGroup) {
+        log('EMPTY 整轮没有可发内容，补一条兜底')
+        await sendTo(target, '……我刚才想说的忘了，你再说一遍。')
+      }
       if (reply.text !== '') {
         // 情绪上来了就晾他一会儿：秒回的生气是装的
         const sulkMs = emotionDelayMs()
@@ -5908,7 +5933,6 @@ ${numbered}
           .then(() => addMilestone('first_draw', '第一次自己画了一张图'))
           .catch(error => log('ERR  画画失败', error.message))
       }
-      await sendMedia(target, reply)
   // [唱] 标记：她自己点了首歌。以前这行标记没人解析，被当正文发出去了。
   for (const wantName of (reply.sings ?? []).slice(0, 1)) {
     const song = findSongByName(wantName)
@@ -6416,8 +6440,13 @@ async function fireProactiveCore(item) {
       if (!cfg.draw.enable) continue
       await drawFish({ type: 'private', userId }, caption).catch(error => log('ERR  画画失败', error.message))
     }
-    await sendMedia({ type: 'private', userId }, reply)
+    // 2026-12-15：静默兜底（主动消息 / 闲聊共用这条路）
+    const mediaSent = await sendMedia({ type: 'private', userId }, reply)
     if (reply.text !== '') await sendTo({ type: 'private', userId }, reply.text)
+    else if (mediaSent === 0 && (reply.voices ?? []).length === 0 && (reply.sings ?? []).length === 0) {
+      log('EMPTY 整轮没有可发内容，补一条兜底')
+      await sendTo({ type: 'private', userId }, '……我刚想说的又忘了。你找我有事？')
+    }
   } catch (error) {
     log(`ERR  主动消息失败 ${error.message}`)
   } finally {
@@ -6729,8 +6758,13 @@ async function maybeChatterCore() {
       if (!cfg.draw.enable) continue
       await drawFish({ type: 'private', userId }, caption).catch(error => log('ERR  画画失败', error.message))
     }
-    await sendMedia({ type: 'private', userId }, reply)
+    // 2026-12-15：静默兜底（主动消息 / 闲聊共用这条路）
+    const mediaSent = await sendMedia({ type: 'private', userId }, reply)
     if (reply.text !== '') await sendTo({ type: 'private', userId }, reply.text)
+    else if (mediaSent === 0 && (reply.voices ?? []).length === 0 && (reply.sings ?? []).length === 0) {
+      log('EMPTY 整轮没有可发内容，补一条兜底')
+      await sendTo({ type: 'private', userId }, '……我刚想说的又忘了。你找我有事？')
+    }
   } finally {
     releaseSlot()
   }
@@ -10578,6 +10612,40 @@ function listStickers() {
   return stickerCache.names
 }
 
+/**
+ * 工作区里现成的真图（能发出去的那种）。
+ *
+ * 2026-12-15：之前没有这个函数，提示词只教她写 [图：xxx]，
+ * 她就凭空编一个不存在的文件名出来，图发不出去、正文又是空的，整轮静默。
+ * 现在先看手上真有什么，再决定要不要教她写这个标记。
+ *
+ * 只认 图片/ 和 画/ 两个目录：这两个是她自己的产出和素材。
+ * 收到/ 是别人发的（收到即删除，见 cleanInbox），表情/ 是表情包（走 [表情：]）。
+ * 返回相对工作区的路径，用正斜杠 —— Windows 上也能认。
+ */
+const realPicCache = { at: 0, list: [] }
+function listRealPictures() {
+  if (Date.now() - realPicCache.at < 60_000) return realPicCache.list
+  const out = []
+  for (const sub of ['图片', '画']) {
+    const dir = path.join(cfg.dsh.cwd, sub)
+    try {
+      for (const name of fs.readdirSync(dir)) {
+        if (!IMAGE_EXTS.has(path.extname(name).toLowerCase())) continue
+        const full = path.join(dir, name)
+        try {
+          const st = fs.statSync(full)
+          if (!st.isFile() || st.size > cfg.image.maxMb * 1048576) continue
+          out.push(sub + '/' + name)
+        } catch { /* 读不到就跳过 */ }
+      }
+    } catch { /* 目录没有就跳过 */ }
+  }
+  realPicCache.at = Date.now()
+  realPicCache.list = out.slice(0, 20)
+  return realPicCache.list
+}
+
 /** 按名字找表情：先精确，再包含。找不到就返回空串，宁可漏发也不乱发。 */
 /** 超过这个大小的图不发：QQ 传上去慢，还容易被吞。 */
 const STICKER_MAX_BYTES = 1_500_000
@@ -10866,15 +10934,28 @@ async function sendImage(target, file, label) {
   chatLog('out', target.type === 'group' ? `群${target.groupId}` : target.userId, `[图] ${label}`)
 }
 
-/** 把回复里的表情和图片发掉。聊天、主动消息、闲聊、群冒泡共用这一条路。 */
+/**
+ * 把回复里的表情和图片发掉。聊天、主动消息、闲聊、群冒泡共用这一条路。
+ *
+ * 2026-12-15：返回实际成功发出的张数。
+ * 以前它返回 undefined，调用方无从判断「这轮到底发出去了没有」。
+ * 于是出现了这种静默：模型只写了 [图：xxx.jpg]，那张图不存在（发不出去），
+ * 正文又是空的 → reply.text === '' → 文字也不发 → 整条消息凭空消失，
+ * 他那边看着就是「她不回消息了」。
+ * 现在调用方能知道这一轮媒体一张都没发出去，从而补一条兜底文字。
+ */
 async function sendMedia(target, reply) {
+  let sent = 0
   for (const name of (reply.stickers ?? []).slice(0, cfg.sticker.maxPerReply)) {
     const file = findSticker(name)
     if (file === '') {
       log(`WARN 表情库里没有「${name}」，跳过`)
       continue
     }
-    await sendImage(target, file, `表情 ${name}`).catch(error => log('ERR  发表情失败', error.message))
+    const ok = await sendImage(target, file, `表情 ${name}`)
+      .then(() => true)
+      .catch(error => { log('ERR  发表情失败', error.message); return false })
+    if (ok) sent++
   }
   for (const rawPath of (reply.pictures ?? []).slice(0, cfg.image.maxPerReply)) {
     const file = resolvePicture(rawPath)
@@ -10882,8 +10963,12 @@ async function sendMedia(target, reply) {
       log(`WARN 图发不出去（不在工作区/不是图/超过 ${cfg.image.maxMb}MB）：${rawPath}`)
       continue
     }
-    await sendImage(target, file, rawPath).catch(error => log('ERR  发图失败', error.message))
+    const ok = await sendImage(target, file, rawPath)
+      .then(() => true)
+      .catch(error => { log('ERR  发图失败', error.message); return false })
+    if (ok) sent++
   }
+  return sent
 }
 
 // ---------------------------------------------------------------- 收件箱清理
@@ -11014,7 +11099,12 @@ async function maybeGroupChatterCore() {
     for (const content of reply.posts) {
       await publishQzone(content).catch(error => log('ERR  发动态失败', error.message))
     }
-    await sendMedia({ type: 'group', groupId }, reply)
+    // 2026-12-15：群里的静默兜底
+    const mediaSent = await sendMedia({ type: 'group', groupId }, reply)
+    if (reply.text === '' && mediaSent === 0 && (reply.voices ?? []).length === 0) {
+      log('EMPTY 群冒泡整轮没有可发内容，补一条兜底')
+      await sendGroupMessage(groupId, '……我刚想说的又忘了。')
+    }
     if (reply.text !== '') {
       const lines = splitBubbles(reply.text, cfg.policy.groupMaxBubbles)
       for (let i = 0; i < lines.length; i++) {
