@@ -1099,7 +1099,6 @@ const SEC_HEADERS = {
   'x-frame-options': 'SAMEORIGIN',
   'referrer-policy': 'no-referrer',
   'permissions-policy': 'geolocation=(), microphone=(), camera=()',
-  'cross-origin-opener-policy': 'same-origin',
 }
 
 function send(res, code, type, body) {
