@@ -133,10 +133,11 @@ const WEB_PER_DAY = 300
 // 想调不用改代码：SHOWCASE_PER_IP_DAY / SHOWCASE_VOICE_PER_IP_DAY。
 const WEB_PER_IP_DAY = Math.max(1, Number(process.env.SHOWCASE_PER_IP_DAY || 30) || 30)
 const WEB_VOICE_PER_IP_DAY = Math.max(1, Number(process.env.SHOWCASE_VOICE_PER_IP_DAY || 10) || 10)
-// 2026-12-11 展示期：机主说「聊天暂时不要有限制，展示结束再说」。
-// 默认放开；想恢复限流有两种办法——服务器上设 SHOWCASE_UNLIMITED=0 重启，
-// 或者把这行的默认值 '1' 改回 '0'。
-const WEB_UNLIMITED = !/^(0|false|off|no)$/i.test(String(process.env.SHOWCASE_UNLIMITED ?? '1'))
+// 2026-12-17：默认值从 '1' 改成 '0'。
+// 原来默认是放开（不限量），靠服务器上设 SHOWCASE_UNLIMITED=0 才受限 ——
+// 万一那个 drop-in 丢了或被覆盖，就静默恢复成「谁都能无限聊」，而且没人发现。
+// 现在默认就是受限，要放开必须显式设 SHOWCASE_UNLIMITED=1。
+const WEB_UNLIMITED = !/^(0|false|off|no)$/i.test(String(process.env.SHOWCASE_UNLIMITED ?? '0'))
 const WEB_TEXT_MAX = 500
 const WEB_HISTORY_TURNS = 6
 const WEB_MAX_SID = 240
@@ -1112,6 +1113,22 @@ function send(res, code, type, body) {
   res.end(buf)
 }
 
+/**
+ * 发一个静态文件。走 send()，所以安全头全都带上。
+ *
+ * 2026-12-17：原来这些路由各自 res.writeHead，绕过了 send() 里的安全头 ——
+ * 于是 /bg/、/photos/、/fonts/、/api/voice/ 这些响应一个安全头都没有。
+ */
+function sendFile(res, type, buf, cacheControl) {
+  const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf)
+  res.writeHead(200, {
+    'content-type': type,
+    'content-length': b.length,
+    'cache-control': cacheControl || 'public, max-age=300',
+    ...SEC_HEADERS,
+  })
+  res.end(b)
+}
 function json(res, code, obj) {
   send(res, code, 'application/json; charset=utf-8', JSON.stringify(obj))
 }
@@ -3688,12 +3705,7 @@ const server = http.createServer(async (req, res) => {
       let lbuf
       try { lbuf = fs.readFileSync(TOOLS_DIR + '/' + LANDING_PAGES[path]) }
       catch { return json(res, 404, { error: '没有这个页面' }) }
-      res.writeHead(200, {
-        'content-type': 'text/html; charset=utf-8',
-        'content-length': lbuf.length,
-        'cache-control': 'public, max-age=300',
-      })
-      return res.end(lbuf)
+      return sendFile(res, 'text/html; charset=utf-8', lbuf, 'public, max-age=300')
     }
 
     // 静态目录托管：/dash/ 与 /mantine/，文件名白名单，不做目录穿越
@@ -3715,12 +3727,7 @@ const server = http.createServer(async (req, res) => {
         let sbuf
         try { sbuf = fs.readFileSync(TOOLS_DIR + '/' + STATIC_MOUNTS[prefix] + '/' + rel) }
         catch { return json(res, 404, { error: '没有这个文件' }) }
-        res.writeHead(200, {
-          'content-type': smime,
-          'content-length': sbuf.length,
-          'cache-control': 'public, max-age=300',
-        })
-        return res.end(sbuf)
+        return sendFile(res, smime, sbuf, 'public, max-age=300')
       }
     }
 
@@ -3730,6 +3737,7 @@ const server = http.createServer(async (req, res) => {
         'cache-control': 'no-cache, no-transform',
         'connection': 'keep-alive',
         'x-accel-buffering': 'no',
+        ...SEC_HEADERS,
       })
       res.write('retry: 3000\n\n')
       SSE.add(res)
@@ -3747,12 +3755,7 @@ const server = http.createServer(async (req, res) => {
       // 所以这里必须用字符串拼接，不能写 path.join()
       try { buf = fs.readFileSync(TOOLS_DIR + '/avatar.jpg') }
       catch { return json(res, 404, { error: '没有头像' }) }
-      res.writeHead(200, {
-        'content-type': 'image/jpeg',
-        'content-length': buf.length,
-        'cache-control': 'public, max-age=604800',
-      })
-      return res.end(buf)
+      return sendFile(res, 'image/jpeg', buf, 'public, max-age=604800')
     }
 
     // 页面图片：/photos/dafeiyu-chibi.webp 这类，文件名写死白名单，不做目录穿越
@@ -3765,12 +3768,7 @@ const server = http.createServer(async (req, res) => {
       // 这里必须字符串拼接，不能写 path.join()
       try { pbuf = fs.readFileSync(TOOLS_DIR + '/photos/' + pname) }
       catch { return json(res, 404, { error: '没有这张照片' }) }
-      res.writeHead(200, {
-        'content-type': pmime,
-        'content-length': pbuf.length,
-        'cache-control': 'public, max-age=86400',
-      })
-      return res.end(pbuf)
+      return sendFile(res, pmime, pbuf, 'public, max-age=86400')
     }
 
     // 品牌标记：/logo/deepseek.svg（官方图标，白名单单文件）
@@ -3778,12 +3776,7 @@ const server = http.createServer(async (req, res) => {
       let lbuf
       try { lbuf = fs.readFileSync(TOOLS_DIR + '/logo/deepseek.svg') }
       catch { return json(res, 404, { error: '没有这个标记' }) }
-      res.writeHead(200, {
-        'content-type': 'image/svg+xml; charset=utf-8',
-        'content-length': lbuf.length,
-        'cache-control': 'public, max-age=604800',
-      })
-      return res.end(lbuf)
+      return sendFile(res, 'image/svg+xml; charset=utf-8', lbuf, 'public, max-age=604800')
     }
 
         // 字体：/fonts/LXGWWenKai-*.subset.woff2（霞鹜文楷子集，白名单只读）
@@ -3795,13 +3788,7 @@ const server = http.createServer(async (req, res) => {
       let fbuf
       try { fbuf = fs.readFileSync(TOOLS_DIR + '/fonts/' + fname) }
       catch { return json(res, 404, { error: '没有这个字体' }) }
-      res.writeHead(200, {
-        'content-type': 'font/woff2',
-        'content-length': fbuf.length,
-        'cache-control': 'public, max-age=604800',
-        'access-control-allow-origin': '*',
-      })
-      return res.end(fbuf)
+      return sendFile(res, 'font/woff2', fbuf, 'public, max-age=604800')
     }
 
     // 背景图：/bg/bg-light-a.webp 这类，文件名写死白名单，不做目录穿越
@@ -3814,12 +3801,7 @@ const server = http.createServer(async (req, res) => {
       } catch {
         return json(res, 404, { error: '没有这张图' })
       }
-      res.writeHead(200, {
-        'content-type': 'image/webp',
-        'content-length': buf.length,
-        'cache-control': 'public, max-age=604800',
-      })
-      return res.end(buf)
+      return sendFile(res, 'image/webp', buf, 'public, max-age=604800')
     }
 
     // 只读接口：任何人都能看，但内容是脱敏后的
@@ -4005,12 +3987,7 @@ const server = http.createServer(async (req, res) => {
       } catch {
         return json(res, 404, { error: '这条语音的缓存已经被清掉了' })
       }
-      res.writeHead(200, {
-        'content-type': 'audio/mpeg',
-        'content-length': buf.length,
-        'cache-control': 'public, max-age=86400',
-      })
-      return res.end(buf)
+      return sendFile(res, 'audio/mpeg', buf, 'public, max-age=86400')
     }
 
     // 网页对话里合成出来的语音：/api/wvoice/<20位hex>.mp3（只活在内存里）
@@ -4020,12 +3997,7 @@ const server = http.createServer(async (req, res) => {
       const hit = WEB_MEM.voice.get(key)
       if (!hit) return json(res, 404, { error: '这条语音没留下来（重启后就没了）' })
       const buf = hit.buf
-      res.writeHead(200, {
-        'content-type': 'audio/mpeg',
-        'content-length': buf.length,
-        'cache-control': 'no-store',
-      })
-      return res.end(buf)
+      return sendFile(res, 'audio/mpeg', buf, 'no-store')
     }
 
     // 跨天搜索：/api/search?q=晚安（只读，内容照样打码）
