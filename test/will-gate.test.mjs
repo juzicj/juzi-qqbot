@@ -195,3 +195,30 @@ test('计数：只保留最近 30 天，文件不会无限长', () => {
   assert.ok(Object.keys(raw.days).length <= 30, '天数应该被裁到 30 以内，实际 ' + Object.keys(raw.days).length)
   fs.rmSync(dir, { recursive: true, force: true })
 })
+
+test('计数：按 kind 分类，能分别看各来源的次数', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'willgate-'))
+  const g = initWillGate({ stateDir: dir })
+  g.bump('proactive')
+  g.bump('chatter')
+  g.bump('chatter')
+  g.bump('poke-say')
+  assert.equal(g.todayCount(), 4)
+  const raw = JSON.parse(fs.readFileSync(g.file, 'utf8'))
+  const day = Object.keys(raw.days)[0]
+  assert.equal(raw.days[day].byKind.proactive, 1)
+  assert.equal(raw.days[day].byKind.chatter, 2)
+  assert.equal(raw.days[day].byKind['poke-say'], 1)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('计数：不传 kind 时归到 unknown，不崩', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'willgate-'))
+  const g = initWillGate({ stateDir: dir })
+  g.bump()
+  assert.equal(g.todayCount(), 1)
+  const raw = JSON.parse(fs.readFileSync(g.file, 'utf8'))
+  const day = Object.keys(raw.days)[0]
+  assert.equal(raw.days[day].byKind.unknown, 1)
+  fs.rmSync(dir, { recursive: true, force: true })
+})

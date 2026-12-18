@@ -6550,7 +6550,7 @@ async function fireProactiveCore(item) {
     else if (mediaSent === 0 && (reply.voices ?? []).length === 0 && (reply.sings ?? []).length === 0) {
       log('EMPTY 整轮没有可发内容，补一条兜底')
       await sendTo({ type: 'private', userId }, '……我刚想说的又忘了。你找我有事？')
-    willGate.bump()
+    willGate.bump(undefined, 'proactive')
     }
   } catch (error) {
     log(`ERR  主动消息失败 ${error.message}`)
@@ -6719,6 +6719,8 @@ async function maybeProactivePokeCore() {
       const lines = ['在不在', '诶', '人呢', '冒个泡', '戳一下', '忙完了没']
       await sendTo({ type: 'private', userId }, lines[Math.floor(Math.random() * lines.length)])
         .catch(() => {})
+      // 补话也是说话：计入每日主动次数（2026-12-19）
+      willGate.bump(undefined, 'poke-say')
     }
   } catch (error) {
     log(`WARN 主动拍一拍失败 ${userId}：${error.message}`)
@@ -6897,7 +6899,7 @@ async function maybeChatterCore() {
       log('EMPTY 整轮没有可发内容，补一条兜底')
       await sendTo({ type: 'private', userId }, '……我刚想说的又忘了。你找我有事？')
     }
-    willGate.bump()
+    willGate.bump(undefined, 'chatter')
   } finally {
     releaseSlot()
   }
