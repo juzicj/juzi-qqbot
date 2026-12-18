@@ -60,7 +60,7 @@ function main() {
     const who = String(item.who || '')
     const isGroup = who.startsWith('群')
     const parsed = parseReply(item.body)
-    const judgments = judgeBubble(parsed, { who, owner: OWNER, addressee: item.addressee || who })
+    const judgments = judgeBubble(parsed, { who, owner: OWNER, addressee: item.addressee || who, prompt: item.prompt || '' })
     const d = judgments.find((x) => x.id === item.rule)
     const auto = d && !d.pass ? 'fail' : 'pass'
     pairs.push([auto, human])

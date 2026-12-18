@@ -197,7 +197,7 @@ function main() {
     const addressee = g.promptFrom || g.who
     for (const it of g.bubbles) {
       it.parsed = parseReply(it.body)
-      const ctx = { who: it.who, owner: OWNER, addressee }
+      const ctx = { who: it.who, owner: OWNER, addressee, prompt: g.prompt }
       it.bubbleJudgments = judgeBubble(it.parsed, ctx)
       it.bubbleSum = summarize(it.bubbleJudgments)
       if (isBridgeArtifact(it.body)) artifactCount++
