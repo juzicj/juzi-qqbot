@@ -1,0 +1,24 @@
+name: 自测
+
+on:
+  push:
+    branches: ['linux-migration-2026-12-10', 'main', 'master']
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # 语法检查：改了 .mjs 但语法错，桥起不来，用户看到的是「断了」
+      - name: 语法检查
+        run: |
+          for f in bridge.mjs lib/*.mjs tools/*.mjs; do
+            node --check "$f" || exit 1
+          done
+      # 单元测试：意愿门 + 人格规则集
+      - name: 单元测试
+        run: node --test "test/*.test.mjs"

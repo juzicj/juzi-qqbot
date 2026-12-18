@@ -59,6 +59,7 @@ import { deepCheck, formatDeep } from './lib/deepcheck.mjs'
 import { initPersonality, recordMessage, getPerson, roughProfile, saveProfile, statsBrief, personalityBlock } from './lib/personality.mjs'
 import { selectMemoryItems, formatMemoryLines, selectPersonFacts, selectPersonNotesForDescribe, selectChatQuotes, selectGzipChatQuotes, selectJournalSnippets, selectMentionedPeople, formatMentionedPeople, evictToArchive, evictPersonNotes, evictPinned, forgetInArchive, forgetInDigests, forgetInPeopleNotes, forgetInOverflowFile, recentWarmDays, shouldInjectReviewBlock, shouldUseConstraints, shouldInjectUnsaidQuote } from './lib/memory-retrieve.mjs'
 import { isPathCommand, resolveFromRoot } from './lib/project-paths.mjs'
+import { cheapGate, runWillGate, initWillGate } from './lib/will-gate.mjs'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const CONFIG_PATH = path.join(ROOT, 'config.json')
@@ -315,6 +316,12 @@ const cfg = {
   proactive: {
     enable: config.proactive?.enable ?? false,
     items: Array.isArray(config.proactive?.items) ? config.proactive.items : [],
+  },
+  // 主动行为意愿门（2026-12-19，抄 Yuralume 的 three-gate proactive messaging）
+  willGate: {
+    enable: config.willGate?.enable ?? true,
+    // 每天最多主动几次（Yuralume 的 daily cap）
+    dailyCap: Number(config.willGate?.dailyCap ?? 4),
   },
   chatter: {
     enable: config.chatter?.enable ?? false,
@@ -6407,6 +6414,84 @@ function doodleBlock(text, isGroup, isOwner) {
 画完再说一句话，别只发图。】\n`
 }
 
+// ---------------------------------------------------------------- 主动行为意愿门
+/**
+ * 把现成的状态信号汇成意愿门的输入。
+ * 这些信号全都已经在 bridge 里算好了（精力、怨气、冷淡、好感、信任、静默夜、淡了），
+ * 意愿门只是把它们按「她现在想不想说话」重新组织一遍。
+ */
+// 主动行为意愿门（2026-12-19）：Yuralume 的三层门结构。
+// 第一层 cheap gate 纯本地判断，第三层由调用方注入决策器。
+const willGate = initWillGate({ stateDir: STATE_DIR, log })
+
+function willGateSignals(userId, channel = 'private') {
+  const uid = String(userId ?? '')
+  const idleMin = (Date.now() - (activityAt.get(uid) ?? 0)) / 60_000
+  let trust = 50
+  try { trust = trustValue(uid) } catch { trust = 50 }
+  return {
+    vitality: vitalityFactor(),
+    resentment: resentmentWeight(),
+    coldFactor: coldFactor(),
+    affection: affectionValue(uid),
+    trust,
+    isQuietNight: isQuietNight(),
+    drifted: isDrifted(uid),
+    idleMinutes: idleMin,
+    channel,
+    dailyCap: cfg.willGate?.dailyCap ?? 4,
+    sentToday: willGate.todayCount(),
+  }
+}
+
+/**
+ * 第二层：意愿评审。
+ * 问模型一句「你现在想跟他说话吗」，只让它回答想/不想 + 一句话理由。
+ * 用直连 API（不走 dsh）：这只是主动行为的一个小判断，不值得拉起完整会话。
+ * 模型不可用 / 报错 / 超时 —— 一律按「想说话」处理（第一层已经挡过大部分）。
+ * 理由：意愿门要防的是「不该说的时候说了」，不是「该说的时候没说」。
+ */
+async function willJudge(sig, hint) {
+  const key = directApiKey()
+  if (!key) return { want: true, why: '没有 API key，跳过评审' }
+  const stateBits = []
+  if (sig.vitality < 0.5) stateBits.push('你今天没什么精神')
+  if (sig.resentment >= 3) stateBits.push('你心里有事没说')
+  if (sig.coldFactor < 0.7) stateBits.push('你正在冷着他')
+  if (sig.affection < 40) stateBits.push('你跟他还不算熟')
+  const ask = [
+    '内部判断，不需要输出任何内容给用户。',
+    stateBits.length ? '你现在状态：' + stateBits.join('；') + '。' : '你现在状态还行。',
+    '他最近没跟你说话。你要主动开口吗？',
+    '只回答两行：第一行 yes 或 no；第二行一句话理由，不超过 20 字。',
+    '如果你现在不想说话、或者没什么想说的、没有合适的由头，就答 no。',
+  ].join('\n')
+  try {
+    const res = await fetch(DIRECT_CONFIG.baseUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({
+        model: DIRECT_CONFIG.model,
+        messages: [{ role: 'user', content: ask }],
+        temperature: 0.7,
+        max_tokens: 60,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(15000),
+    })
+    if (!res.ok) return { want: true, why: '评审调用失败，当作想说' }
+    const data = await res.json()
+    const text = String(data?.choices?.[0]?.message?.content ?? '').trim()
+    const head = text.split('\n')[0].trim().toLowerCase()
+    if (head.startsWith('no') || head.includes('不想') || head.includes('不用')) {
+      return { want: false, why: text.replace(/\n+/g, ' ').slice(0, 60) }
+    }
+    return { want: true, why: text.replace(/\n+/g, ' ').slice(0, 60) }
+  } catch (error) {
+    return { want: true, why: '评审出错，当作想说：' + String(error.message).slice(0, 40) }
+  }
+}
+
 function fireProactive(item) {
   if (shuttingDown) return Promise.resolve()
   return activity.run(() => fireProactiveCore(item))
@@ -6419,6 +6504,21 @@ async function fireProactiveCore(item) {
     return
   }
   const key = `private:${userId}`
+  // 意愿门第一层 + 第二层：她现在想不想说话。
+  // 定时器只回答「什么时候」，这一层回答「她想不想」——
+  // 不加这道门，早安消息会在她蔫着、憋着事、或者刚跟人吵完的时候照发不误。
+  if (cfg.willGate?.enable !== false) {
+    const sig = willGateSignals(userId)
+    const verdict = await runWillGate({
+      signals: sig,
+      judge: (s) => willJudge(s, item.prompt),
+    })
+    if (!verdict.sent) {
+      log(`SKIP 主动消息（意愿门·${verdict.stage}）：${verdict.reason}`)
+      return false
+    }
+    log(`WILL 主动消息通过意愿门（${verdict.stage}）：${verdict.reason}`)
+  }
   if (!autoRunSlot(`主动消息 ${item.time}`)) return false
   log(`PROACTIVE ${item.time} -> ${userId}：${item.prompt.slice(0, 60)}`)
   await acquireSlot()
@@ -6450,6 +6550,7 @@ async function fireProactiveCore(item) {
     else if (mediaSent === 0 && (reply.voices ?? []).length === 0 && (reply.sings ?? []).length === 0) {
       log('EMPTY 整轮没有可发内容，补一条兜底')
       await sendTo({ type: 'private', userId }, '……我刚想说的又忘了。你找我有事？')
+    willGate.bump()
     }
   } catch (error) {
     log(`ERR  主动消息失败 ${error.message}`)
@@ -6601,6 +6702,19 @@ async function maybeProactivePokeCore() {
     log(`POKE 主动戳了 ${userId}（好感 ${affectionValue(userId)}）`)
     // 一半概率补一句，让这一下不显得手贱
     if (Math.random() < cfgP.sayChance) {
+      // 意愿门：戳一下本身不算说话，但补的那句算 ——
+      // 「在不在」「人呢」这类主动搭话，正是意愿门要管的东西。
+      if (cfg.willGate?.enable !== false) {
+        const sig = willGateSignals(userId)
+        const verdict = await runWillGate({
+          signals: sig,
+          judge: (s) => willJudge(s, '戳一下之后要不要补一句'),
+        })
+        if (!verdict.sent) {
+          log(`SKIP 拍一拍补话（意愿门·${verdict.stage}）：${verdict.reason}`)
+          return
+        }
+      }
       await new Promise(r => setTimeout(r, 1500 + Math.random() * 2000))
       const lines = ['在不在', '诶', '人呢', '冒个泡', '戳一下', '忙完了没']
       await sendTo({ type: 'private', userId }, lines[Math.floor(Math.random() * lines.length)])
@@ -6738,6 +6852,20 @@ async function maybeChatterCore() {
   const topic = cfg.chatter.topics[Math.floor(Math.random() * cfg.chatter.topics.length)]
   const prompt = nowLine() + '。' + `【定时任务，现在没人跟你说话。你自己找点事说：${topic}。从生活碎片里挑一条，直接开口，别问"在吗"，别解释这是定时任务。】`
   const key = `private:${userId}`
+  // 意愿门：闲聊最容易变成骚扰 —— 「隔一阵子自己找句话说」如果不管状态，
+  // 就是她心情不好的时候也在硬找话聊。这里过一道她想不想说话的判断。
+  if (cfg.willGate?.enable !== false) {
+    const sig = willGateSignals(userId)
+    const verdict = await runWillGate({
+      signals: sig,
+      judge: (s) => willJudge(s, topic),
+    })
+    if (!verdict.sent) {
+      log(`SKIP 闲聊（意愿门·${verdict.stage}）：${verdict.reason}`)
+      return
+    }
+    log(`WILL 闲聊通过意愿门（${verdict.stage}）：${verdict.reason}`)
+  }
   if (!autoRunSlot('自动闲聊')) return
   log(`CHATTER -> ${userId}：${topic}`)
   await acquireSlot()
@@ -6769,6 +6897,7 @@ async function maybeChatterCore() {
       log('EMPTY 整轮没有可发内容，补一条兜底')
       await sendTo({ type: 'private', userId }, '……我刚想说的又忘了。你找我有事？')
     }
+    willGate.bump()
   } finally {
     releaseSlot()
   }
@@ -9132,7 +9261,6 @@ initHeart({
 })
 initEmotion({ cfg, log, stateDir: STATE_DIR, onColdWarEnded: (why) => onHeartColdWarEnded(why) })
 initPersonality({ stateDir: STATE_DIR, log })
-initVoice({ cfg, log, onebot, chatLog })
 setInterval(tickEmotion, 3 * 60_000)
 // 主动拍一拍：挑闲着的人戳一下（以前只有函数没挂定时器，等于从没跑过）
 setInterval(() => {
