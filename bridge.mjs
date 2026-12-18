@@ -1964,6 +1964,9 @@ function directPush(key, role, content) {
 /**
  * 把本地图片读成 data URL，给裸 API 的多模态 content 用。
  *
+ // 2026-12-18：补上 .gif 和 .bmp —— 原来只认 jpg/png/webp，
+ // 而 QQ 上的表情包**绝大多数是 gif**，所以看图功能对表情包完全无效：
+ // 2026-12-18 10:25 实测，有人发了张 gif，她回「我看不见图上啥」。
  * 2026-12-15：原来这条路是死的 —— 提示词里写着「用 read_image 打开看一眼」，
  * 但裸 API 没有工具调用能力，read_image 也没注册进 dsh profile（dsh-tool-fs 没挂），
  * 所以她根本打不开，只能说「我看不见」。
@@ -1977,7 +1980,7 @@ const VISION_MAX_BYTES = 5 * 1024 * 1024      // 单张上限，和旧的 lookab
 const VISION_MAX_SIDE = 1024                 // 缩放后长边
 const VISION_MAX_COUNT = 2                   // 一次最多几张
 
-const VISION_MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' }
+const VISION_MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp' }
 
 /** 一张本地图 → { mime, dataUrl }。读不了就返回 null，不抛。 */
 function readImageAsDataUrl(filePath) {
@@ -2014,6 +2017,7 @@ async function prepareVisionImage(filePath) {
     const r = execFileSync('ffmpeg', [
       '-y', '-loglevel', 'error', '-i', abs,
       '-vf', `scale='min(${VISION_MAX_SIDE},iw)':-2`,
+      '-frames:v', '1',   // gif 只取第一帧：动图落成静态反而看得清
       '-q', '4', out,
     ], { timeout: 8_000, stdio: ['ignore', 'ignore', 'ignore'] })
     const buf = fs.readFileSync(out)
