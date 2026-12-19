@@ -60,6 +60,8 @@ import { initPersonality, recordMessage, getPerson, roughProfile, saveProfile, s
 import { selectMemoryItems, formatMemoryLines, selectPersonFacts, selectPersonNotesForDescribe, selectChatQuotes, selectGzipChatQuotes, selectJournalSnippets, selectMentionedPeople, formatMentionedPeople, evictToArchive, evictPersonNotes, evictPinned, forgetInArchive, forgetInDigests, forgetInPeopleNotes, forgetInOverflowFile, recentWarmDays, shouldInjectReviewBlock, shouldUseConstraints, shouldInjectUnsaidQuote } from './lib/memory-retrieve.mjs'
 import { isPathCommand, resolveFromRoot } from './lib/project-paths.mjs'
 import { cheapGate, runWillGate, initWillGate } from './lib/will-gate.mjs'
+import { createOneBotQQAdapter } from './adapters/onebot-qq.mjs'
+import { decideBeforeReply, decisionBlock } from './lib/pre-decision.mjs'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const CONFIG_PATH = path.join(ROOT, 'config.json')
@@ -1614,30 +1616,15 @@ function takeIgnored(userId) {
 
 // ---------------------------------------------------------------- OneBot 发送
 
+const qqAdapter = createOneBotQQAdapter({ getOnebot: () => cfg.onebot, muteForRisk: (t) => muteForRisk(t) })
+
 function onebot(action, payload) {
   return activity.run(() => onebotCore(action, payload))
 }
 
+// 2026-12-19 第 4 步：onebotCore 原样搬到 adapters/onebot-qq.mjs，这里只转调。
 async function onebotCore(action, payload) {
-  const url = `${cfg.onebot.apiBase}/${action}`
-  const headers = { 'content-type': 'application/json' }
-  if (cfg.onebot.token) headers.authorization = `Bearer ${cfg.onebot.token}`
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(15_000),
-  })
-  const body = await res.json().catch(() => ({}))
-  // 风控信号：QQ 判「安全风险」时消息发不出去。见到就闭嘴一小时
-  const riskText = (body && (body.message || body.wording || JSON.stringify(body))) || ''
-  if (/安全风险|serverErrorCode.*168|使用受限/.test(String(riskText))) {
-    muteForRisk(riskText)
-  }
-  if (!res.ok || (body.retcode !== undefined && body.retcode !== 0)) {
-    throw new Error(`onebot ${action} 失败: HTTP ${res.status} ${JSON.stringify(body).slice(0, 300)}`)
-  }
-  return body
+  return qqAdapter.call(action, payload)
 }
 
 /** 按段落 / 句子切块，避免 QQ 长消息被截断。 */
@@ -5720,6 +5707,20 @@ ${numbered}
     task += `\n\n【提醒：上次他发的「${missed}」你没回。可以顺口提一句，别郑重庆祝。】`
   }
 
+  // 2026-12-19 第 3 步：生成前决策层（最小可用版，本地规则，不调模型）。
+  // 先决定这一轮 reply / ignore / short，再把明确决策拼进 prompt。
+  {
+    const decision = decideBeforeReply({
+      text,
+      isGroup,
+      mentioned,
+      vitality: vitalityFactor(),
+      mood: currentMood()?.type ?? '',
+    })
+    task += '\n\n' + decisionBlock(decision)
+    log(`DECIDE ${decision.act} ${decision.reason}`)
+  }
+
   let noticeTimer
   await enqueue(key, async () => {
     // 先给一个「我在」的短反应。真人不会让你对着空白干等二十秒，
@@ -6550,8 +6551,9 @@ async function fireProactiveCore(item) {
     else if (mediaSent === 0 && (reply.voices ?? []).length === 0 && (reply.sings ?? []).length === 0) {
       log('EMPTY 整轮没有可发内容，补一条兜底')
       await sendTo({ type: 'private', userId }, '……我刚想说的又忘了。你找我有事？')
-    willGate.bump(undefined, 'proactive')
     }
+    // 2026-12-19：原来这笔记在上面 else if 的兜底分支里，正常发出正文时不计数；挪回 try 里、发送之后
+    willGate.bump('proactive')
   } catch (error) {
     log(`ERR  主动消息失败 ${error.message}`)
   } finally {
@@ -6717,10 +6719,11 @@ async function maybeProactivePokeCore() {
       }
       await new Promise(r => setTimeout(r, 1500 + Math.random() * 2000))
       const lines = ['在不在', '诶', '人呢', '冒个泡', '戳一下', '忙完了没']
+      // 2026-12-19：原来 sendTo 后面吞掉失败（.catch(() => {})），没发出去也照样计数。
+      // 现在发送失败就抛到下面的 catch，不计数。
       await sendTo({ type: 'private', userId }, lines[Math.floor(Math.random() * lines.length)])
-        .catch(() => {})
-      // 补话也是说话：计入每日主动次数（2026-12-19）
-      willGate.bump(undefined, 'poke-say')
+      // 补话也是说话：成功发出后才计入每日主动次数（2026-12-19）
+      willGate.bump('poke-say')
     }
   } catch (error) {
     log(`WARN 主动拍一拍失败 ${userId}：${error.message}`)
@@ -6899,7 +6902,7 @@ async function maybeChatterCore() {
       log('EMPTY 整轮没有可发内容，补一条兜底')
       await sendTo({ type: 'private', userId }, '……我刚想说的又忘了。你找我有事？')
     }
-    willGate.bump(undefined, 'chatter')
+    willGate.bump('chatter')
   } finally {
     releaseSlot()
   }
@@ -11500,6 +11503,30 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify({ ok: true, text }))
       } catch (error) {
         log('ERR 主动说一句失败 ' + error.message)
+        try { res.writeHead(500).end(String(error.message)) } catch {}
+      }
+    })
+    return
+  }
+
+
+  // 2026-12-19：展示页「忘掉这段」用（只允许本机）。走已有的 forgetMemory()，不另写删除逻辑。
+  // 请求：POST /forget  {"keyword":"关键词"}
+  if (req.method === 'POST' && req.url === '/forget') {
+    const ip = String(req.socket.remoteAddress ?? '')
+    if (!/^(::1|::ffff:127\.0\.0\.1|127\.0\.0\.1)$/.test(ip)) { res.writeHead(403).end('local only'); return }
+    let body = ''
+    req.setEncoding('utf8')
+    req.on('data', c => { body += c; if (body.length > 4_000) req.destroy() })
+    req.on('end', () => {
+      try {
+        const o = JSON.parse(body || '{}')
+        const keyword = String(o.keyword ?? '').trim()
+        if (keyword === '') { res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: '要给一个关键词' })); return }
+        const removed = forgetMemory(keyword)
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ ok: true, removed }))
+      } catch (error) {
         try { res.writeHead(500).end(String(error.message)) } catch {}
       }
     })

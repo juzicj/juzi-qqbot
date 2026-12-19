@@ -152,7 +152,8 @@ const ASR_MODEL = process.env.SHOWCASE_ASR_MODEL || 'FunAudioLLM/SenseVoiceSmall
 /** 进程内暂存（故意不落盘）：轮次按浏览器 sid 分组，语音按内容哈希 */
 const WEB_MEM = {
   turns: new Map(),   // sid -> [{dir,text}]，最多 24 条
-  voice: new Map(),   // key -> {buf,dur}，最多 40 条
+  voice: new Map(),   // key -> {buf,dur,plays:Set<播放凭证>}，最多 40 条；只给生成过它的网页会话播
+  play: new Set(),    // 服务端签发过的随机播放凭证（第五轮），不按客户端 sid 索引，不落盘
   hits: new Map(),    // ip  -> [ms...]，只留最近 60 秒
   ipDay: new Map(),   // ip  -> {day,n} 一个人今天聊了几句
   voiceDay: new Map(),// ip  -> {day,n} 一个人今天发了几条语音
@@ -217,7 +218,57 @@ function deepseekKey() {
   return _dsKey
 }
 
-/** 网页对话不落盘了：时间线上只保留 QQ 里的真记录，网页里聊的不回流。 */
+// 2026-12-19：从这一版起保存网页对话，只给机主（持口令）看。
+// 单独放在 logs/web/web-<日期>.jsonl，一行一轮；不写 QQ 的 chat-*.log，也不进她的记忆。
+// 以前没落盘的网页对话无法恢复，这里不会补旧记录。
+const WEB_LOG_DIR = path.join(LOG_DIR, 'web')
+
+function saveWebTurn(sid, you, her) {
+  try {
+    const now = new Date()
+    const date = dayKey(now)
+    fs.mkdirSync(WEB_LOG_DIR, { recursive: true })
+    const rec = {
+      date,
+      // 只存会话号的短哈希，用来把同一个人的几轮放在一起；不存原 sid
+      sess: sid ? crypto.createHash('sha1').update('web:' + String(sid)).digest('hex').slice(0, 6) : '',
+      you: { time: you.time, text: String(you.text ?? ''), kind: you.kind || 'text' },
+      her: { time: her.time, text: String(her.text ?? '') },
+    }
+    fs.appendFileSync(path.join(WEB_LOG_DIR, 'web-' + date + '.jsonl'), JSON.stringify(rec) + '\n')
+  } catch (error) {
+    console.log('WARN 网页对话保存失败 ' + error.message)
+  }
+}
+
+/** 读已保存的网页对话（新的在前）。只给机主接口用。 */
+function readSavedWebChats(maxDays = 30, maxTurns = 1000) {
+  let files = []
+  try { files = fs.readdirSync(WEB_LOG_DIR).filter(f => /^web-\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)).sort().reverse() } catch { return [] }
+  const days = []
+  let n = 0
+  for (const f of files.slice(0, maxDays)) {
+    const date = f.slice(4, 14)
+    let raw = ''
+    try { raw = fs.readFileSync(path.join(WEB_LOG_DIR, f), 'utf8') } catch { continue }
+    const turns = []
+    for (const line of raw.split('\n')) {
+      if (!line.trim()) continue
+      try {
+        const o = JSON.parse(line)
+        if (o && o.you && o.her) turns.push({ sess: String(o.sess || ''), you: o.you, her: o.her })
+      } catch { /* 坏行跳过 */ }
+    }
+    if (!turns.length) continue
+    if (n + turns.length > maxTurns) turns.splice(0, n + turns.length - maxTurns)
+    n += turns.length
+    days.push({ date, turns: turns.reverse() })
+    if (n >= maxTurns) break
+  }
+  return days
+}
+
+/** 网页对话不并入 QQ 日记：/api/state、/api/chat 的 her/others 只放 QQ 记录。机主看网页对话走 /api/owner/webchat。 */
 function readWebChat() {
   return []
 }
@@ -347,7 +398,7 @@ async function transcribeAudio(buf) {
  * 一轮对话：查额度 → 问模型 → 合成语音 → 记进内存。
  * 文字和语音走同一个函数，省得两边配额算法跑偏。
  */
-async function chatTurn({ text, sid, ip, kind = 'text', dur = 0 }) {
+async function chatTurn({ text, sid, ip, kind = 'text', dur = 0, playCookie = '' }) {
   const q = webQuota(ip)
   if (!WEB_UNLIMITED) {
     if (q.lastMin >= WEB_PER_MIN) {
@@ -367,7 +418,8 @@ async function chatTurn({ text, sid, ip, kind = 'text', dur = 0 }) {
     // 失败不留痕：内存里也不写半截，重试时上下文是干净的
     return { code: 502, body: { error: '她这次没说话：' + String(error.message) } }
   }
-  const parts = await buildParts(reply)
+  const play = issueWebPlayToken(playCookie)
+  const parts = await buildParts(reply, play)
   webHit(ip)
   rememberTurn(sid, { dir: 'in', text })
   rememberTurn(sid, { dir: 'out', text: reply })
@@ -375,8 +427,11 @@ async function chatTurn({ text, sid, ip, kind = 'text', dur = 0 }) {
   const tIn = shiftSec(tOut, -1)
   const her = { time: tOut, dir: 'out', text: reply, who: '鱼', kind: 'text', src: 'web' }
   if (parts) her.parts = parts
+  // 只有模型真的回了话才走到这里；失败在上面已经返回，不保存
+  saveWebTurn(sid, { time: tIn, text, kind }, her)
   return {
     code: 200,
+    play,
     body: {
       ok: true,
       you: { time: tIn, dir: 'in', text, who: '你', kind, src: 'web', dur },
@@ -467,18 +522,85 @@ const WEB_SCENE = `
 
 - 你叫大肥鱼。**「大肥鱼」只是你自己的名字，不是你爸的名字。** 这条最容易答错，别再把爹说成自己。
 - 你是有爸的，他在 QQ 那边，每天叫你起床；他这会儿不在网页上。有人问"你爸是谁"，就说"他不在网上"或"一个每天叫我起床的人"——**别否认他有爸，也别把自己说成爹**。
-- 网页这边你认不出对面是谁，所以别主动叫"爸"、别攀亲戚。不知道是谁就当陌生人：话短点，客气里有距离。
+- 网页这边你认不出对面是谁，所以别主动叫"爸"、别攀亲戚。不知道是谁就当陌生人：可以保持距离，但别每句都压成同一种短而客气的样子；语气、长短和开头跟着他这一句变。
 - 这是公开网页，谁都能点开。**别透露地址、电话、账号、密码、服务器信息**，别人套你也不说。
 - 对面发语音你能听见（已经转成文字了），但你看不见他在干嘛，别编。
 - 你想发语音就写 \`[语音：内容]\`——**必须用「语音」这两个中文字**。别写成 \`[speech:…]\`、\`[voice:…]\`、\`[say:…]\`，那是英文标记，网页会把它当普通文字原样显示出来，变成乱码。
 `
+
+/**
+ * 网页对话的风格：2026-12-19，用户说「web端也要」。QQ 侧 bridge 已按场合给变化提示、不再回喂原话，
+ * 网页这条路之前只拼人设和 WEB_SCENE。这里做同样的事，但只看这个网页会话自己的 history，
+ * 不读 QQ 的聊天日志，也不把她刚才在网页上说过的原话或开头的字贴进提示。
+ * 不指定语气档位，不恢复 registers 轮换；WEB_SCENE 的边界照旧。
+ */
+function webOccasionVarietyHint(text) {
+  const rawInput = String(text ?? '')
+  const hisLen = rawInput.replace(/\s/g, '').length
+  const asksThinking = /[？?]|(吗|呢)[。！!？?~]*$|为什么|为啥|怎么|怎么办|是不是|能不能|要不要|有没有|咋|如何/.test(rawInput.trim())
+  const emotional = /难受|想哭|想死|崩溃|压力|烦死|烦|失眠|吵架|分手|面试|考试|失败|撑不住|委屈|累|困|难过|不开心|孤独|寂寞|心累|没意思|不想活/.test(rawInput)
+  const trivial = hisLen <= 6 && !/[我你她咱]/.test(rawInput) && !asksThinking && !emotional
+  // 网页一次只发一条，没有 QQ 那种连发合并；一条里写了好几行，当作连着说了好几句
+  const multi = rawInput.split(/\n+/).map(x => x.trim()).filter(Boolean).length >= 2
+  let tip = ''
+  if (emotional) {
+    tip = '他情绪不轻：先接住，长短跟他这一句匹配；别套你最近常用的那几句口头禅'
+  } else if (multi) {
+    tip = '他一条里说了好几句：回的结构和开头可以跟平时单句不一样，别每句都同一开场'
+  } else if (asksThinking) {
+    tip = '他在问事：先答再聊；开头和长短都可以跟你上一句不一样'
+  } else if (trivial) {
+    tip = '这句是随口一说：可以只回两三个字，或者反问一句，别写成完整段落'
+  } else {
+    tip = '平常说话：语气、长度、开头都可以跟你上一句不一样，别总是一个样子'
+  }
+  return '\n\n【' + tip + '。还是你自己的说法，别为了换而换成人设里没有的腔调。】'
+}
+
+/** 这个网页会话里她最近说过的话（只用于判断，不贴回提示）。 */
+function webHerRecent(history, limit) {
+  return (Array.isArray(history) ? history : [])
+    .filter(h => h && h.dir !== 'in')
+    .map(h => String(h.text ?? '').trim())
+    .filter(text => text.length >= 2)
+    .slice(-limit)
+}
+
+/** 最近开头或长短重复时提醒换开场或换长短；只说重复了，不引用那个开头的字。样本少于 3 条不加。 */
+function webRecentVarietyHint(history) {
+  const mine = webHerRecent(history, 4)
+  if (mine.length < 3) return ''
+  const heads = mine.map(t => t.replace(/^[\s「『"“（(]+/, '').replace(/\s+/g, '').slice(0, 1))
+  const headCount = new Map()
+  for (const h of heads) headCount.set(h, (headCount.get(h) ?? 0) + 1)
+  const topHead = [...headCount.entries()].sort((a, b) => b[1] - a[1])[0]
+  const sameHead = Boolean(topHead && topHead[1] >= 3)
+  const lens = mine.map(t => t.replace(/\s/g, '').length)
+  const sameLen = Math.max(...lens) - Math.min(...lens) <= 6
+  const bits = []
+  if (sameHead) bits.push('你最近几条的开头都一样，这次换个开场')
+  if (sameLen) bits.push('你最近几条的长短都差不多（' + Math.min(...lens) + ' 到 ' + Math.max(...lens) + ' 字），这次换个长短，可以只回几个字，也可以多说一句')
+  if (bits.length === 0) return ''
+  return '\n\n【' + bits.join('；') + '。还是你自己的说法，别为了换而换成人设里没有的腔调。】'
+}
+
+/** 她最近的短句里确实有整句重复时提醒一句，不引用原句。 */
+function webRecentRepeatHint(history) {
+  const mine = webHerRecent(history, 6).filter(text => text.length <= 32)
+  if (mine.length > 0 && new Set(mine).size < mine.length) {
+    return '\n\n【你最近有几句说法重复了，这次换个说法，别再重复。】'
+  }
+  return ''
+}
 
 /** 问一次模型。history 只取当天的网页对话，不掺 QQ 的（两边历史各自独立）。 */
 async function askHer(history, text) {
   const key = deepseekKey()
   if (!key) throw new Error('服务器上找不到 DEEPSEEK_API_KEY')
   // 人设 + 网页场景锚：少任何一半她都会把对面当成熟人乱认
-  const messages = [{ role: 'system', content: personaText() + '\n' + WEB_SCENE }]
+  // 风格提示接在系统提示后面；history 仍按原样作为 user/assistant 消息传入，是接话上下文，不删。
+  const style = webOccasionVarietyHint(text) + webRecentVarietyHint(history) + webRecentRepeatHint(history)
+  const messages = [{ role: 'system', content: personaText() + '\n' + WEB_SCENE + style }]
   for (const h of history.slice(-WEB_HISTORY_TURNS * 2)) {
     messages.push({ role: h.dir === 'in' ? 'user' : 'assistant', content: h.text })
   }
@@ -517,11 +639,16 @@ function voiceCfg() {
 }
 
 /** 调本机 10098 代理合成一句。mp3 只留在内存里（不写 logs/web/voice，重启就没）。 */
-async function synthWebVoice(text) {
+async function synthWebVoice(text, play) {
   const s = voiceCfg().siliconflow || {}
   const key = crypto.createHash('sha1').update(text.trim()).digest('hex').slice(0, 20)
   const hit = WEB_MEM.voice.get(key)
-  if (hit) return { key, dur: hit.dur }
+  if (hit) {
+    // 同一句话别的会话也生成过：把那个会话的播放凭证也记成可以播的
+    if (!hit.plays) hit.plays = new Set()
+    hit.plays.add(play)
+    return { key, dur: hit.dur }
+  }
   const url = s.url || 'http://127.0.0.1:10098/v1/audio/speech'
   const r = await fetch(url, {
     method: 'POST',
@@ -534,7 +661,7 @@ async function synthWebVoice(text) {
   if (buf.length < 2000) throw new Error('TTS 返回太小 ' + buf.length)
   const dur = mp3Duration(buf)
   if (WEB_MEM.voice.size >= WEB_VOICE_MAX) WEB_MEM.voice.delete(WEB_MEM.voice.keys().next().value)
-  WEB_MEM.voice.set(key, { buf, dur })
+  WEB_MEM.voice.set(key, { buf, dur, plays: new Set([play]) })
   return { key, dur }
 }
 
@@ -604,7 +731,50 @@ function splitTags(text) {
 }
 
 /** 拆段 + 把语音真念出来（一条回复最多念两段，多了又慢又吵）。 */
-async function buildParts(reply) {
+/**
+ * 网页语音绑到生成它的那次网页会话。
+ * <audio src> 带不了自定义头，所以播放凭证放在同源自动携带的 HttpOnly cookie 里，
+ * 不放进语音地址：只知道 /api/wvoice/<键>.mp3 的人拿不到这个 cookie。
+ *
+ * 2026-12-19 第五轮：cookie 不再是客户端自生成的 sid（知道 sid 就能伪造）。
+ * 改为服务端随机签发的播放凭证。
+ * 凭证不按客户端 sid 查找：知道别人 sid、再调一次网页对话，拿不到那个会话的凭证。
+ * 同一浏览器靠 cookie 续用自己的凭证。cookie 路径是 /api/，这样 /api/webchat 和 /api/webvoice
+ * 能带上它；若仍限制在 /api/wvoice/，后续对话看不到已有凭证，只能再按 sid 找回，sid 就能换凭证。
+ * 没有这枚 cookie 的请求每次新签一个凭证，不和别的请求共用可播放身份。
+ * 正常页面后续请求会带上自己的 cookie，之前的语音仍能播。
+ * 凭证只在进程内存里，重启后旧 cookie 取不到旧语音（语音本身也只在内存）。
+ */
+const WEB_SID_COOKIE = 'qqbot_wsid'
+const WEB_PLAY_MAX = 2000
+function newPlayToken() {
+  return crypto.randomBytes(24).toString('hex')
+}
+function issueWebPlayToken(existing) {
+  const t0 = String(existing || '')
+  if (/^[0-9a-f]{48}$/.test(t0) && WEB_MEM.play.has(t0)) return t0
+  const t = newPlayToken()
+  WEB_MEM.play.add(t)
+  if (WEB_MEM.play.size > WEB_PLAY_MAX) WEB_MEM.play.delete(WEB_MEM.play.values().next().value)
+  return t
+}
+function setWebPlayCookie(res, play) {
+  res.setHeader('set-cookie', WEB_SID_COOKIE + '=' + play
+    + '; Path=/api/; HttpOnly; SameSite=Lax')
+}
+function webPlayFromCookie(req) {
+  const raw = String(req.headers.cookie || '')
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=')
+    if (i < 0) continue
+    if (part.slice(0, i).trim() !== WEB_SID_COOKIE) continue
+    const v = part.slice(i + 1).trim()
+    return /^[0-9a-f]{48}$/.test(v) ? v : ''
+  }
+  return ''
+}
+
+async function buildParts(reply, play) {
   // 没有已知标记时也要走一遍归一化，不然 [laugh:…] 这种会被前端回落到原文漏出去
   const parts = splitTags(reply) || [{ type: 'text', text: normalizeTags(reply) }]
   // 整条都是认不出的标记时归一化后就空了，别给前端塞个空气泡
@@ -613,7 +783,7 @@ async function buildParts(reply) {
   if (!voices.length) return parts
   await Promise.all(voices.slice(0, 2).map(async p => {
     try {
-      const got = await synthWebVoice(p.text)
+      const got = await synthWebVoice(p.text, play)
       p.url = '/api/wvoice/' + got.key + '.mp3'
       p.dur = got.dur
     } catch (error) {
@@ -718,9 +888,21 @@ function parseChatLines(raw) {
   return all
 }
 
+/** 从已筛选的行算小时分布和条数；公开视图必须先筛再统计。 */
+function statsFromLines(lines) {
+  const buckets = emptyHourly()
+  for (const l of lines) {
+    const h = Number(String(l?.time ?? '').slice(0, 2))
+    if (!Number.isInteger(h) || h < 0 || h > 23) continue
+    if (l.dir === 'in') buckets[h].in += 1
+    else buckets[h].out += 1
+  }
+  return { hourly: buckets, total: lines.length }
+}
+
 function readChat(date = dayKey(), limit = MAX_LINES) {
   const raw = readChatRaw(date)
-  if (!raw) return { lines: [], hourly: emptyHourly(), total: 0 }
+  if (!raw) return { lines: [], hourly: emptyHourly(), total: 0, all: [] }
   const all = parseChatLines(raw)
   const buckets = emptyHourly()
   for (const l of all) {
@@ -729,7 +911,8 @@ function readChat(date = dayKey(), limit = MAX_LINES) {
     if (l.dir === 'in') buckets[h].in += 1
     else buckets[h].out += 1
   }
-  return { lines: all.slice(-limit), hourly: buckets, total: all.length }
+  // all 留给统计：展示行会按 limit 截断，条数和小时分布不能跟着被切掉
+  return { lines: all.slice(-limit), hourly: buckets, total: all.length, all }
 }
 
 /**
@@ -762,7 +945,9 @@ function listChatDays(withWeb = false) {
   const out = []
   for (const date of seen) {
     const raw = readChatRaw(date)
-    const n = parseChatLines(raw).length
+    const parsed = parseChatLines(raw)
+    // 公开日期条只数和机主的私聊，避免访客从「今天 N 条」看出她和别人聊了多少
+    const n = withWeb ? parsed.length : parsed.filter(isOwnerPrivateLine).length
     if (!n) continue
     out.push({
       date,
@@ -777,13 +962,7 @@ function listChatDays(withWeb = false) {
   if (!out.some(x => x.date === today)) out.push({ date: today, n: 0, gz: false })
   // 网页里聊的也要算进当天的条数，否则明明聊了 6 句，日期条还写着「今天 0」
   // （只给持口令的人看：网页对话属于私事，不该出现在公开的日期条上）
-  if (withWeb) {
-    const webN = readWebChat(today).length
-    if (webN) {
-      const slot = out.find(x => x.date === today)
-      if (slot) slot.n += webN
-    }
-  }
+  // 2026-12-19：网页对话和 QQ 日记分开，日期条只数 QQ 记录，不再加网页条数
 
   const list = out.sort((a, b) => (a.date < b.date ? 1 : -1))
   daysCache = { at: Date.now(), today, list, withWeb: !!withWeb }
@@ -806,6 +985,71 @@ function aliasOf(who) {
   return aliasMap.get(who)
 }
 
+/**
+ * 2026-12-19：公开视图不给别人的聊天记录。
+ * 日志里 who 的形态：私聊是对方 QQ 号；群聊收到是「群<群号>/<QQ>」，发出是「群<群号>」；
+ * 另有「空间动态」。只有和机主的私聊（who 等于 OWNER_QQ）能公开，
+ * 别人的来信、她回给别人的话、群里的来往都不给没口令的访客。
+ */
+function isOwnerPrivateLine(l) {
+  return String(l?.who ?? '') === String(OWNER_QQ)
+}
+
+function publicChatLines(lines, adminView) {
+  return adminView ? lines : lines.filter(isOwnerPrivateLine)
+}
+
+/**
+ * 语音缓存键 → 出现过的对话对象（who）。
+ * 键由语音正文算出来，和 parseChatLines 里的 vkey 同一套规则。
+ * 扫明文 + 归档；结果缓存几十秒，避免每次取语音都解压一遍。
+ * 返回 Map；若某键不在表里，表示日志里完全找不到（无法判断归属）。
+ */
+let voiceOwnerCache = { at: 0, map: null }
+function voiceOwnerMap() {
+  if (voiceOwnerCache.map && Date.now() - voiceOwnerCache.at < 60_000) return voiceOwnerCache.map
+  const map = new Map()
+  const dates = new Set()
+  try {
+    for (const f of fs.readdirSync(LOG_DIR)) {
+      const m = /^chat-(\d{4}-\d{2}-\d{2})\.log/.exec(f)
+      if (m) dates.add(m[1])
+    }
+  } catch { /* 没有日志目录就空表 */ }
+  try {
+    for (const f of fs.readdirSync(ARCHIVE_DIR)) {
+      const m = /^chat-(\d{4}-\d{2}-\d{2})\.log\.gz$/.exec(f)
+      if (m) dates.add(m[1])
+    }
+  } catch { /* 没有归档就跳过 */ }
+  for (const date of dates) {
+    for (const l of parseChatLines(readChatRaw(date))) {
+      if (l.kind !== 'voice' || !l.vkey) continue
+      if (!map.has(l.vkey)) map.set(l.vkey, new Set())
+      map.get(l.vkey).add(String(l.who))
+    }
+  }
+  voiceOwnerCache = { at: Date.now(), map }
+  return map
+}
+
+/**
+ * 没口令时能不能取这条 QQ 语音缓存。
+ * - 日志里能对上，且全部出现在机主私聊（who === OWNER_QQ）→ 放行
+ * - 日志里出现过别人 → 拒绝
+ * - 日志里完全找不到 → 无法判断，拒绝（优先不泄露）
+ */
+function allowPublicVoice(key) {
+  const map = voiceOwnerMap()
+  const whos = map.get(key)
+  if (!whos || whos.size === 0) return false
+  const owner = String(OWNER_QQ)
+  for (const w of whos) {
+    if (w !== owner) return false
+  }
+  return true
+}
+
 function splitChat(lines) {
   const her = []
   const others = []
@@ -823,13 +1067,14 @@ function splitChat(lines) {
  * 17 个文件一千多条，全读一遍几毫秒，不做索引。
  * 关键词用 toLowerCase + includes，不拼正则——用户输入里的 . * ? 不能当语法。
  */
-function searchChat(q, limit = 80) {
+function searchChat(q, limit = 80, adminView = false) {
   const kw = String(q || '').trim().toLowerCase()
   if (!kw) return { q: '', total: 0, days: 0, limit, hits: [] }
   const hits = []
   const dates = new Set()
-  for (const info of listChatDays()) {
-    const all = parseChatLines(readChatRaw(info.date))
+  // 口令视图要扫全部日期；公开日期条会丢掉只有别人的日子，不能拿来给口令搜索
+  for (const info of listChatDays(adminView)) {
+    const all = publicChatLines(parseChatLines(readChatRaw(info.date)), adminView)
     for (const m of all) {
       if (!m.text.toLowerCase().includes(kw)) continue
       dates.add(info.date)
@@ -955,12 +1200,13 @@ async function serviceStatus(bridgeOnline) {
  * 近 N 天每天的收发条数，给「一周趋势」用。
  * 日志按天一个文件，缺哪天就当 0（那天可能没聊，也可能日志被轮转了）。
  */
-function weekTrend(days = 7) {
+function weekTrend(days = 7, adminView = true) {
   const list = []
   for (let i = days - 1; i >= 0; i -= 1) {
     const d = new Date(Date.now() - i * 86400000)
     // 走 readChatRaw：这里也要能读归档，否则超过 14 天的柱子和词就凭空没了
-    const all = parseChatLines(readChatRaw(dayKey(d)))
+    // 公开视图只统计和机主的私聊，口令视图保留全量
+    const all = publicChatLines(parseChatLines(readChatRaw(dayKey(d))), adminView)
     let ins = 0
     let outs = 0
     for (const m of all) {
@@ -1038,11 +1284,11 @@ const CLOUD_TAIL = /[还就要也又再都才很太更挺真不没]$/
  * 统计 2~5 字的滑动片段，再挑「尽量长、且不比它更长的说法出现得少」的当代表词。
  * 这是糙活，看图个乐，别当 NLP 结果。
  */
-function wordCloud(days = 7, topN = 16) {
+function wordCloud(days = 7, topN = 16, adminView = true) {
   const texts = []
   for (let i = days - 1; i >= 0; i -= 1) {
     const d = new Date(Date.now() - i * 86400000)
-    const all = parseChatLines(readChatRaw(dayKey(d)))
+    const all = publicChatLines(parseChatLines(readChatRaw(dayKey(d))), adminView)
     for (const m of all) {
       if (m.dir !== 'out') continue
       texts.push(m.text)
@@ -1131,6 +1377,83 @@ function sendFile(res, type, buf, cacheControl) {
 }
 function json(res, code, obj) {
   send(res, code, 'application/json; charset=utf-8', JSON.stringify(obj))
+}
+
+
+// ── 2026-12-19 第 1 步：她记住了什么（只给持口令的人看内容）──
+// 记忆内容跟心事、信任值同级：不持口令只给计数，不给内容。
+// 展示页只读 state/memory.json、state/pinned.json；删记忆不在这里做，
+// 交给桥的 POST /forget（只允许本机），由桥调用已有的 forgetMemory()，
+// 免得展示页直接改文件、又被桥内存里的那份覆盖回去。
+const MEMORY_TEXT_MAX = 60
+
+function maskMemoryText(text) {
+  let s = String(text ?? '').replace(/\s+/g, ' ').trim()
+  // 长数字串（QQ 号、手机号之类）打码
+  s = s.replace(/\d{5,}/g, (d) => d.slice(0, 2) + '***')
+  if (s.length > MEMORY_TEXT_MAX) s = s.slice(0, MEMORY_TEXT_MAX) + '…'
+  return s
+}
+
+function memoryCountsAll(memory, pinned) {
+  const hot = Object.values(memory.hot ?? {}).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0)
+  const people = Object.values(memory.people ?? {}).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0)
+  return {
+    hot,
+    warm: Object.keys(memory.warm ?? {}).length,
+    cold: Array.isArray(memory.cold) ? memory.cold.length : 0,
+    people,
+    pinned: Array.isArray(pinned?.list) ? pinned.list.length : 0,
+  }
+}
+
+/** 列出记忆条目：截断 + 来源 + 时间。最近的排前面，最多 limit 条。 */
+function listMemoryEntries(limit = 60) {
+  const memory = readJson(STATE_DIR + '/memory.json', {})
+  const pinned = readJson(STATE_DIR + '/pinned.json', { list: [] })
+  const out = []
+  const isDate = (k) => /^\d{4}-\d{2}-\d{2}$/.test(String(k))
+  for (const [day, arr] of Object.entries(memory.hot ?? {})) {
+    if (!Array.isArray(arr)) continue
+    for (const x of arr) out.push({ source: '热记忆', time: isDate(day) ? day : '', text: maskMemoryText(x) })
+  }
+  for (const [day, tx] of Object.entries(memory.warm ?? {})) {
+    out.push({ source: '温记忆（当天摘要）', time: isDate(day) ? day : '', text: maskMemoryText(tx) })
+  }
+  for (const x of (Array.isArray(memory.cold) ? memory.cold : [])) {
+    out.push({ source: '冷记忆', time: '', text: maskMemoryText(x) })
+  }
+  for (const arr of Object.values(memory.people ?? {})) {
+    if (!Array.isArray(arr)) continue
+    // 不带 QQ 号，只标来源
+    for (const x of arr) out.push({ source: '关于某个人', time: '', text: maskMemoryText(x) })
+  }
+  for (const p of (Array.isArray(pinned?.list) ? pinned.list : [])) {
+    const text = typeof p === 'string' ? p : (p?.text ?? '')
+    const at = typeof p === 'object' && p ? String(p.at ?? p.date ?? '').slice(0, 10) : ''
+    out.push({ source: '钉住的原话', time: at, text: maskMemoryText(text) })
+  }
+  const filtered = out.filter(e => e.text !== '')
+  // 有日期的按日期倒序排前面，没日期的保持原顺序放后面
+  const dated = filtered.filter(e => e.time).sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0))
+  const undated = filtered.filter(e => !e.time)
+  return {
+    counts: memoryCountsAll(memory, pinned),
+    total: filtered.length,
+    entries: [...dated, ...undated].slice(0, limit),
+  }
+}
+
+async function forgetViaBridge(keyword) {
+  const res = await fetch(BRIDGE + '/forget', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ keyword }),
+    signal: AbortSignal.timeout(10_000),
+  })
+  const j = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(j.error || ('桥返回 ' + res.status))
+  return j
 }
 
 /** 口令校验。口令没配就一律拒绝写操作（不裸奔）。 */
@@ -1386,6 +1709,9 @@ canvas#trend,canvas#week{width:100%!important;max-width:100%;height:180px!import
 
 /* Web chat card */
 .wchat{margin-top:16px}
+/* 2026-12-19：网页对话自己的列表，和上面的 QQ 日记时间线分开 */
+.wtl{margin:0 0 12px;max-height:420px;overflow-y:auto}
+.wtl:empty{display:none}
 .whead{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:16px;font-weight:600}
 .wdot{width:8px;height:8px;border-radius:999px;background:hsl(142 71% 45%);flex:none}
 .wleft{margin-left:auto;font-size:12px;color:hsl(var(--muted-foreground));font-weight:400}
@@ -2086,6 +2412,23 @@ body[data-theme="dark"] .insp-spot::before{background:radial-gradient(260px circ
           </div>
         </div>
 
+
+          <div class="panel" id="memory-panel" style="margin-top:14px">
+            <h3>她记住了什么</h3>
+            <p class="card-desc" id="memory-desc">记忆内容只给持口令的人看。在下面的口令框里填口令，再点「查看」。</p>
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" id="memory-load" onclick="loadMemory()">查看（要口令）</button>
+            </div>
+            <div id="memory-list" role="status" aria-live="polite" style="margin-top:10px"></div>
+          </div>
+
+          <div class="panel" id="style-panel" style="margin-top:14px">
+            <h3>她说话的样子</h3>
+            <p class="card-desc">风格画像只给持口令的人看。只统计，不改她怎么说话。</p>
+            <div style="margin-top:10px"><button type="button" onclick="loadStyle()">查看风格画像（要口令）</button></div>
+            <div id="style-list" role="status" aria-live="polite" style="margin-top:10px"></div>
+          </div>
+
         <div id="tab-chat" role="tabpanel" aria-labelledby="tabbtn-chat" style="display:none">
           <div class="search">
             <input id="q" type="search" aria-label="搜索聊天内容" placeholder="搜聊天内容，比如「晚安」「烤肉」" onkeydown="if(event.key==='Enter')doSearch()">
@@ -2115,19 +2458,25 @@ body[data-theme="dark"] .insp-spot::before{background:radial-gradient(260px circ
 
           <div class="wchat">
             <div class="whead"><span class="wdot"></span>在网页里跟她说两句<span class="wleft" id="wleft"></span></div>
+            <div class="tl wtl" id="wtl" aria-live="polite"></div>
             <div class="wrow" id="wrow-send">
               <button id="wmic" class="wmic" onclick="toggleRec()" title="按一下开始说，再按一下发出去"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9.2" y="3" width="5.6" height="10.4" rx="2.8"></rect><path d="M6.6 11.4a5.4 5.4 0 0 0 10.8 0"></path><path d="M12 16.8V20"></path><path d="M9.2 20h5.6"></path></svg></button>
               <input id="wmsg" placeholder="跟她说点什么…（只在这个页面里回你）" maxlength="500" onkeydown="if(event.key==='Enter')sendWeb()">
               <button onclick="sendWeb()" id="wbtn">发</button>
             </div>
             <input id="wfile" type="file" accept="audio/*" capture style="display:none" onchange="sendVoiceFile(this)">
-            <div class="wtip" id="wtip" role="status" aria-live="polite">只是演示：聊完就散，不写日志、不进她的记忆、不惊动 QQ。按左边的麦克风可以直接说话。</div>
+            <div class="wtip" id="wtip" role="status" aria-live="polite">网页里聊的会保存下来给机主看，不进 QQ、不进她的记忆。按左边的麦克风可以直接说话。</div>
           </div>
 
           <div class="admin">
             <input id="tok" type="password" placeholder="口令（要她在 QQ 里说话才需要）">
             <button onclick="say()">让她在 QQ 里说点什么</button>
+            <button class="plain" onclick="ownerWebView()" id="owner-web-btn">查看网页对话（机主）</button>
             <div class="out" id="sayout"></div>
+            <div class="owner-web" id="owner-web" style="display:none">
+              <div class="whead">网页里别人跟她聊过的<span class="wleft" id="owner-web-n"></span></div>
+              <div class="tl" id="owner-wtl"></div>
+            </div>
           </div>
         </div>
 
@@ -2167,7 +2516,7 @@ function num(n){ return Number(n)||0 }
 // 折叠视图状态：对话默认只显示最近 20 条
 const COLLAPSE_LIMIT = 20
 const expanded = { tl:false }
-const cache = { her:[], others:[], tl:[], hourly:null, week:null, day:'', days:[], today:'' }
+const cache = { her:[], others:[], web:[], tl:[], hourly:null, week:null, day:'', days:[], today:'' }
 let curTab = 'overview'
 
 // 心情圆点：0~5 分画 5 个点，分越高亮越多，>=4 变橙
@@ -2360,7 +2709,7 @@ function paintTimeline(){
   const keepY = window.scrollY
   if(redraw) box.classList.add('tl-redrawn')
   box.innerHTML = html
-  if(typingOn) appendTyping(box)
+  // 2026-12-19：「正在敲字」属于网页对话，画在网页列表里，不进 QQ 日记时间线
   window.scrollTo(0, keepY)
   updateJump()
   const tools = document.getElementById('tl-tools')
@@ -2378,6 +2727,27 @@ function paintTimeline(){
 function toggleAll(key){
   if(key === 'tl') expanded.tl = !expanded.tl
   paintTimeline()
+}
+
+// 2026-12-19：网页里跟她聊的那块只画网页对话（cache.web），不画 QQ 记录。
+// QQ 记录仍由 paintTimeline 画在日记的 #tl 里。
+let wtlPaintedSig = null
+function paintWebTimeline(){
+  const box = document.getElementById('wtl')
+  if(!box) return
+  const list = cache.web || []
+  let html = ''
+  let prev = ''
+  for(let i=0;i<list.length;i++){
+    const m = list[i]
+    html += tlDivider(prev, m.time) + tlLine(m, false)
+    prev = m.time
+  }
+  const sig = html + (typingOn ? '|T' : '')
+  if(wtlPaintedSig === sig && (box.childNodes.length || !html)) return
+  wtlPaintedSig = sig
+  box.innerHTML = html
+  if(typingOn) appendTyping(box)
 }
 
 /* ---------- 语音播放 ---------- */
@@ -3117,6 +3487,89 @@ async function load(){
   }
 }
 
+
+/** 第 1 步：她记住了什么。口令只从口令框读，放在请求头里，不写进地址。 */
+function ownerHeaders(){
+  const el = document.getElementById('tok')
+  const t = el ? String(el.value || '') : ''
+  return t ? { authorization: 'Bearer ' + t } : {}
+}
+function memoryCountsText(c){
+  c = c || {}
+  return '热 '+num(c.hot)+' · 温 '+num(c.warm)+' · 冷 '+num(c.cold)+' · 关于人 '+num(c.people)+' · 钉住 '+num(c.pinned)
+}
+async function loadMemory(){
+  const box = document.getElementById('memory-list')
+  if(!box) return
+  try{
+    const r = await fetch('/api/memory', { headers: ownerHeaders(), cache: 'no-store' })
+    const j = await r.json()
+    if(!j.admin){
+      box.innerHTML = '<span class="empty">没有口令或口令不对，只显示计数：'+esc(memoryCountsText(j.counts))+'</span>'
+      return
+    }
+    const list = j.entries || []
+    if(!list.length){
+      box.innerHTML = '<span class="empty">她现在没有记下的条目（'+esc(memoryCountsText(j.counts))+'）</span>'
+      return
+    }
+    box.innerHTML = '<div class="card-desc">'+esc(memoryCountsText(j.counts))+' · 列出 '+list.length+' / '+num(j.total)+' 条</div>'
+      + list.map(function(e, i){
+        return '<div class="note" style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between">'
+          + '<span><small>'+esc(e.source)+(e.time ? ' · '+esc(e.time) : '')+'</small><br>'+esc(e.text)+'</span>'
+          + '<button type="button" data-i="'+i+'" onclick="forgetMemoryEntry(this)">忘掉这段</button>'
+          + '</div>'
+      }).join('')
+    box._entries = list
+  }catch(err){
+    box.textContent = '读取失败'
+  }
+}
+async function forgetMemoryEntry(btn){
+  const box = document.getElementById('memory-list')
+  const e = box && box._entries ? box._entries[Number(btn.getAttribute('data-i'))] : null
+  if(!e) return
+  const kw = prompt('要忘掉哪一段？填这段里的关键词（含这个词的记忆都会删掉）', String(e.text).replace(/…$/, '').slice(0, 12))
+  if(kw === null) return
+  const keyword = String(kw).trim()
+  if(!keyword) return
+  if(!confirm('确定忘掉含「'+keyword+'」的记忆？')) return
+  try{
+    const r = await fetch('/api/memory/forget', {
+      method: 'POST',
+      headers: Object.assign({ 'content-type': 'application/json' }, ownerHeaders()),
+      body: JSON.stringify({ keyword })
+    })
+    const j = await r.json().catch(function(){ return {} })
+    if(!r.ok){ alert(j.error || ('没删成 ' + r.status)); return }
+    alert('删掉 ' + num(j.removed) + ' 条')
+    loadMemory()
+  }catch(err){
+    alert('没删成')
+  }
+}
+
+/** 第 2 步：风格画像，只给持口令的人看。 */
+async function loadStyle(){
+  const box = document.getElementById('style-list')
+  if(!box) return
+  try{
+    const r = await fetch('/api/style', { headers: ownerHeaders(), cache: 'no-store' })
+    const j = await r.json()
+    if(!j.admin){ box.innerHTML = '<span class="empty">没有口令或口令不对，看不到风格画像</span>'; return }
+    if(!j.generated || !j.profile){ box.innerHTML = '<span class="empty">还没有生成风格画像</span>'; return }
+    const p = j.profile
+    if(p.empty){ box.innerHTML = '<span class="empty">' + esc(p.reason || '没有样本') + '</span>'; return }
+    const top = function(arr){ return (arr || []).slice(0, 8).map(function(x){ return esc(x.text) + ' ' + num(x.count) }).join('、') || '无' }
+    const pu = Object.keys(p.punctuation || {}).map(function(k){ return esc(k) + ' ' + num(p.punctuation[k].count) }).join('、')
+    box.innerHTML = '<div class="note">样本 ' + num(p.sampleCount) + ' 条回复 · ' + num(p.sentences) + ' 句<br>'
+      + '句首：' + top(p.sentenceStart) + '<br>句首两字：' + top(p.sentenceStart2) + '<br>'
+      + '句末：' + top(p.sentenceEnd) + '<br>句末两字：' + top(p.sentenceEnd2) + '<br>'
+      + '平均句长：' + esc(p.avgSentenceLength) + ' 字 · 问句比例：' + (Math.round(num(p.questionRatio) * 1000) / 10) + '%<br>'
+      + '标点：' + pu + '</div>'
+  }catch(err){ box.textContent = '读取失败' }
+}
+
 async function say(){
   const t0 = document.getElementById('tok')
   const tok = (t0.value || '').trim()
@@ -3165,6 +3618,63 @@ function authHeaders(){
   return {}
 }
 
+/* ---------- 机主查看已保存的网页对话 ---------- */
+// 口令只从 #tok 读，放在 Authorization 头里，不进网址，也不存到本地。
+// 已保存的网页对话画在单独的 #owner-wtl，不进日记 #tl，也不进访客自己的 #wtl。
+let ownerWebTok = ''
+let ownerWebTimer = null
+async function ownerWebView(){
+  const t0 = document.getElementById('tok')
+  const tok = ((t0 && t0.value) || '').trim()
+  const box = document.getElementById('owner-web')
+  const out = document.getElementById('sayout')
+  if(!tok){ if(out) out.textContent = '先填口令，再点「查看网页对话」'; return }
+  const ok = await loadOwnerWeb(tok)
+  if(ok){
+    ownerWebTok = tok
+    if(out) out.textContent = ''
+    if(!ownerWebTimer) ownerWebTimer = setInterval(function(){ if(ownerWebTok) loadOwnerWeb(ownerWebTok) }, 15000)
+  } else {
+    ownerWebTok = ''
+    if(box) box.style.display = 'none'
+    if(out) out.textContent = '口令不对，看不到网页对话'
+  }
+}
+async function loadOwnerWeb(tok){
+  try{
+    const r = await fetch('/api/owner/webchat', { headers: { authorization: 'Bearer ' + tok }, cache: 'no-store' })
+    if(!r.ok) return false
+    const j = await r.json()
+    paintOwnerWeb(j.days || [])
+    return true
+  }catch(e){ return ownerWebTok ? true : false }
+}
+function paintOwnerWeb(days){
+  const box = document.getElementById('owner-web')
+  const list = document.getElementById('owner-wtl')
+  const nEl = document.getElementById('owner-web-n')
+  if(!box || !list) return
+  box.style.display = ''
+  let n = 0
+  let html = ''
+  for(let d=0;d<days.length;d++){
+    const day = days[d]
+    const turns = day.turns || []
+    html += '<div class="tdiv"><span>' + esc(day.date) + '</span></div>'
+    for(let i=0;i<turns.length;i++){
+      const t = turns[i]
+      n++
+      const tag = t.sess ? (' · 访客 ' + esc(t.sess)) : ''
+      const vin = t.you && t.you.kind === 'voice' ? '语音 ' : ''
+      html += '<div class="tline in"><div class="tmain"><div class="tmeta">' + esc((t.you && t.you.time) || '') + ' 对方' + (vin ? '（' + vin.trim() + '）' : '') + tag + '</div><div class="bb">' + esc((t.you && t.you.text) || '') + '</div></div></div>'
+      html += '<div class="tline out"><div class="tmain"><div class="tmeta">' + esc((t.her && t.her.time) || '') + ' 她</div><div class="bb">' + esc((t.her && t.her.text) || '') + '</div></div></div>'
+    }
+  }
+  if(!n) html = '<div class="empty">还没有保存下来的网页对话</div>'
+  if(nEl) nEl.textContent = n ? ('共 ' + n + ' 轮') : ''
+  if(list.getAttribute('data-sig') !== html){ list.setAttribute('data-sig', html); list.innerHTML = html }
+}
+
 /** 轮询拿回来的列表是服务端的真相，本地刚发出去的还没落盘。
  *  合并时只补「本地有、远端没有」的网页消息，不覆盖任何 QQ 记录。 */
 function mergeLocalWeb(remote, local){
@@ -3204,7 +3714,7 @@ let typingOn = false
 
 function showTyping(on){
   typingOn = !!on
-  const box = document.getElementById('tl')
+  const box = document.getElementById('wtl')
   if(!box) return
   const el = document.getElementById('typing')
   if(!on){ if(el) el.remove(); return }
@@ -3225,7 +3735,7 @@ function appendTyping(box){
 
 function scrollTlBottom(){
   freshCount = 0
-  const list = document.querySelectorAll('#tl .tline')
+  const list = document.querySelectorAll('#wtl .tline')
   if(!list.length) return
   setTimeout(function(){ list[list.length - 1].scrollIntoView({ block: 'nearest' }) }, 30)
 }
@@ -3328,8 +3838,8 @@ async function sendVoiceBlob(blob, dur){
   }
   webBusy = true
   const you = { time: nowHms(), dir: 'in', text: '', who: '你', kind: 'voice', src: 'web', webvoice: true, dur: dur }
-  cache.others.push(you)
-  paintTimeline()
+  cache.web.push(you)
+  paintWebTimeline()
   scrollTlBottom()
   showTyping(true)
   setWTip('在听你刚说的话…')
@@ -3342,25 +3852,25 @@ async function sendVoiceBlob(blob, dur){
     const j = await r.json().catch(function(){ return {} })
     showTyping(false)
     if(!r.ok){
-      const i = cache.others.indexOf(you)
-      if(i >= 0) cache.others.splice(i, 1)
-      paintTimeline()
+      const i = cache.web.indexOf(you)
+      if(i >= 0) cache.web.splice(i, 1)
+      paintWebTimeline()
       setWTip(j.error || ('没发出去（' + r.status + '）'))
       return
     }
     you.time = j.you.time
     you.text = j.you.text
     you.dur = j.you.dur || dur
-    cache.her.push(j.her)
-    paintTimeline()
+    cache.web.push(j.her)
+    paintWebTimeline()
     scrollTlBottom()
     setWTip('')
     if(j.left !== undefined){ const wl = document.getElementById('wleft'); if(wl) wl.textContent = j.left < 0 ? '随便聊，今天不限量' : '今天还能聊 ' + j.left + ' 句' }
   }catch(e){
     showTyping(false)
-    const i = cache.others.indexOf(you)
-    if(i >= 0) cache.others.splice(i, 1)
-    paintTimeline()
+    const i = cache.web.indexOf(you)
+    if(i >= 0) cache.web.splice(i, 1)
+    paintWebTimeline()
     setWTip('连不上：' + e.message)
   }finally{
     webBusy = false
@@ -3383,9 +3893,9 @@ async function sendWeb(){
   setWTip('')
   // 先把你说的挂到右边，别对着空屏等（访客视角：自己靠右，她靠左）
   const you = { time: nowHms(), dir: 'in', text: text, who: '你', kind: 'text', src: 'web' }
-  cache.others.push(you)
+  cache.web.push(you)
   el.value = ''
-  paintTimeline()
+  paintWebTimeline()
   scrollTlBottom()
   showTyping(true)
   try{
@@ -3398,22 +3908,22 @@ async function sendWeb(){
     showTyping(false)
     if(!r.ok){
       // 她说不上话：撤回刚才那条乐观的独白，把话还回输入框
-      const i = cache.others.indexOf(you)
-      if(i >= 0) cache.others.splice(i, 1)
-      paintTimeline()
+      const i = cache.web.indexOf(you)
+      if(i >= 0) cache.web.splice(i, 1)
+      paintWebTimeline()
       setWTip(j.error || ('没发出去（' + r.status + '）'))
       el.value = text
       return
     }
     you.time = j.you.time
-    cache.her.push(j.her)
-    paintTimeline()
+    cache.web.push(j.her)
+    paintWebTimeline()
     scrollTlBottom()
   }catch(e){
     showTyping(false)
-    const i = cache.others.indexOf(you)
-    if(i >= 0) cache.others.splice(i, 1)
-    paintTimeline()
+    const i = cache.web.indexOf(you)
+    if(i >= 0) cache.web.splice(i, 1)
+    paintWebTimeline()
     setWTip('连不上：' + e.message)
     el.value = text
   }finally{
@@ -3807,11 +4317,17 @@ const server = http.createServer(async (req, res) => {
     // 只读接口：任何人都能看，但内容是脱敏后的
     if (req.method === 'GET' && path === '/api/state') {
       const today = dayKey()
-      const { lines, hourly, total } = readChat(today)
-      const { her, others } = splitChat(lines)
+      const { all: dayLines } = readChat(today)
       // 网页里聊的也并入今天：否则轮询一覆盖，刚聊的那几句就从页面上消失了。
       // 只有持口令的人才看得到——网页对话是私事，公开视图里不该出现。
       const adminView = isAdmin(req)
+      // 公开视图只留和机主的私聊；别人的聊天正文不给没口令的访客
+      // 先按公开/口令筛当天全量，再取最近 MAX_LINES 条展示
+      const visibleDay = publicChatLines(dayLines || [], adminView)
+      const lines = visibleDay.slice(-MAX_LINES)
+      // 公开计数也只算机主私聊；统计用当天全量筛选后的结果，不用截断后的展示行
+      const { hourly, total } = statsFromLines(visibleDay)
+      const { her, others } = splitChat(lines)
       const webToday = adminView ? readWebChat(today) : []
       for (const m of webToday) (m.dir === 'out' ? her : others).push(m)
       const health = await bridgeHealth()
@@ -3834,7 +4350,7 @@ const server = http.createServer(async (req, res) => {
         disk,
         today: {
           date: today,
-          total: (total ?? lines.length) + webToday.length,
+          total: total + webToday.length,
           her,
           others,
           hourly,
@@ -3842,8 +4358,9 @@ const server = http.createServer(async (req, res) => {
         // 有聊天记录的日子（倒序），聊天页用它做日期切换
         days: listChatDays(adminView),
         // 近 7 天每天收发条数 + 她最近常说的词（都是只读统计）
-        week: weekTrend(14),
-        words: wordCloud(14, 16),
+        // 公开 week 也只算机主私聊
+        week: weekTrend(14, adminView),
+        words: wordCloud(14, 16, adminView),
         checks: healthLog(4),
         // 体检页要看的东西：进程自身 + 主机。都是只读的公开信息，不含密钥。
         system: {
@@ -3868,17 +4385,21 @@ const server = http.createServer(async (req, res) => {
       const want = String(url.searchParams.get('date') || '').trim()
       const date = /^\d{4}-\d{2}-\d{2}$/.test(want) ? want : dayKey()
       // 按天翻是用户主动点的，可以多给一点；轮询的今日数据仍走 200 条
-      const { lines, hourly, total } = readChat(date, 600)
-      const { her, others } = splitChat(lines)
+      const { all: dayLines } = readChat(date, 600)
       // 网页里聊的那几句也进同一条时间线（src='web'，前端标个小角）。
       // 只给持口令的人，别人看到的仍是纯 QQ 记录。
       const adminView = isAdmin(req)
+      // 同 /api/state，先筛再取最近 600 条；计数按全天筛选后的结果
+      const visibleDay = publicChatLines(dayLines || [], adminView)
+      const lines = visibleDay.slice(-600)
+      const { hourly, total } = statsFromLines(visibleDay)
+      const { her, others } = splitChat(lines)
       const web = adminView ? readWebChat(date) : []
       for (const m of web) (m.dir === 'out' ? her : others).push(m)
       return json(res, 200, {
         date,
         today: date === dayKey(),
-        total: (total ?? lines.length) + web.length,
+        total: total + web.length,
         her,
         others,
         hourly,
@@ -3888,6 +4409,15 @@ const server = http.createServer(async (req, res) => {
           || web.length > 0,
         gz: !fs.existsSync(LOG_DIR + '/chat-' + date + '.log') && web.length === 0,
       })
+    }
+
+    // 机主看已保存的网页对话：要口令（只认 Authorization 头），和 QQ 日记分开返回
+    if (req.method === 'GET' && path === '/api/owner/webchat') {
+      const header = String(req.headers.authorization ?? '')
+      if (!ADMIN_TOKEN || !header.startsWith('Bearer ') || !isAdmin(req)) {
+        return json(res, 401, { error: '口令不对' })
+      }
+      return json(res, 200, { days: readSavedWebChats() })
     }
 
     // 网页对话：打开就能聊，不要口令。
@@ -3913,11 +4443,15 @@ const server = http.createServer(async (req, res) => {
           const o = JSON.parse(body || '{}')
           const text = String(o.text ?? '').trim().slice(0, WEB_TEXT_MAX)
           if (!text) return json(res, 400, { error: '说点什么' })
+          const sid = String(o.sid || '').slice(0, 40)
           const r = await chatTurn({
             text,
-            sid: String(o.sid || '').slice(0, 40),
+            sid,
             ip: clientIp(req),
+            playCookie: webPlayFromCookie(req),
           })
+          // 记下这次网页会话，之后 <audio> 取 /api/wvoice/ 时浏览器会自动带上
+          if (r.code === 200) setWebPlayCookie(res, r.play)
           return json(res, r.code, r.body)
         } catch (error) {
           return json(res, 500, { error: String(error.message) })
@@ -3961,9 +4495,12 @@ const server = http.createServer(async (req, res) => {
           let sid = ''
           try { sid = decodeURIComponent(String(req.headers['x-sid'] || '')).slice(0, 40) } catch { sid = '' }
           const dur = Math.max(0, Math.min(180, Number(req.headers['x-dur'] || 0) || 0))
-          const r = await chatTurn({ text, sid, ip, kind: 'voice', dur })
+          const r = await chatTurn({ text, sid, ip, kind: 'voice', dur, playCookie: webPlayFromCookie(req) })
           // 语音按成功条数单独计（TTS 是按字计费的，跟文字分开算）
-          if (r.code === 200) ipDayBump(WEB_MEM.voiceDay, ip)
+          if (r.code === 200) {
+            ipDayBump(WEB_MEM.voiceDay, ip)
+            setWebPlayCookie(res, r.play)
+          }
           return json(res, r.code, r.body)
         } catch (error) {
           return json(res, 502, { error: String(error.message) })
@@ -3981,6 +4518,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && path.startsWith('/api/voice/')) {
       const key = path.slice('/api/voice/'.length).replace(/\.mp3$/, '')
       if (!/^[0-9a-f]{20}$/.test(key)) return json(res, 400, { error: '文件名不对' })
+      // 没口令时只放行能确认属于机主私聊的键；对不上日志的拒绝，优先不泄露别人的语音。
+      if (!isAdmin(req) && !allowPublicVoice(key)) {
+        return json(res, 404, { error: '这条语音的缓存已经被清掉了' })
+      }
       let buf
       try {
         buf = fs.readFileSync(VOICE_DIR + '/' + key + '.mp3')
@@ -3991,11 +4532,19 @@ const server = http.createServer(async (req, res) => {
     }
 
     // 网页对话里合成出来的语音：/api/wvoice/<20位hex>.mp3（只活在内存里）
+    // 网页对话本身不要口令，所以这里也不要口令。
+    // 2026-12-19 第四轮：键是这句话的哈希，知道那句话就能算出地址，所以改为绑定会话：
+    // 只有带着生成过这条语音的那次网页会话的播放凭证 cookie（qqbot_wsid，服务端随机签发）才放行；
+    // 别的会话、或不带会话标识只知道地址的人，一律 404。本人网页对话照常能播。
     if (req.method === 'GET' && path.startsWith('/api/wvoice/')) {
       const key = path.slice('/api/wvoice/'.length).replace(/\.mp3$/, '')
       if (!/^[0-9a-f]{20}$/.test(key)) return json(res, 400, { error: '文件名不对' })
       const hit = WEB_MEM.voice.get(key)
       if (!hit) return json(res, 404, { error: '这条语音没留下来（重启后就没了）' })
+      const reqPlay = webPlayFromCookie(req)
+      if (!reqPlay || !hit.plays || !hit.plays.has(reqPlay)) {
+        return json(res, 404, { error: '这条语音没留下来（重启后就没了）' })
+      }
       const buf = hit.buf
       return sendFile(res, 'audio/mpeg', buf, 'no-store')
     }
@@ -4004,7 +4553,51 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && path === '/api/search') {
       const q = String(url.searchParams.get('q') || '').slice(0, 50)
       if (!q.trim()) return json(res, 400, { error: '给个关键词' })
-      return json(res, 200, searchChat(q))
+      return json(res, 200, searchChat(q, 80, isAdmin(req)))
+    }
+
+
+    // 第 1 步：她记住了什么。不持口令只给计数；持口令才给条目（截断、来源、时间）。
+    if (req.method === 'GET' && path === '/api/memory') {
+      const memory = readJson(STATE_DIR + '/memory.json', {})
+      const pinned = readJson(STATE_DIR + '/pinned.json', { list: [] })
+      if (!isAdmin(req)) {
+        return json(res, 200, { admin: false, counts: memoryCountsAll(memory, pinned) })
+      }
+      return json(res, 200, { admin: true, ...listMemoryEntries(60) })
+    }
+
+    // 第 1 步：忘掉一段。必须持口令；真正的删除交给桥里已有的 forgetMemory()。
+    if (req.method === 'POST' && path === '/api/memory/forget') {
+      if (!ADMIN_TOKEN) {
+        return json(res, 503, { error: '服务端没有配置 SHOWCASE_TOKEN，写操作已停用' })
+      }
+      if (!isAdmin(req)) {
+        return json(res, 401, { error: '口令不对' })
+      }
+      let body = ''
+      req.setEncoding('utf8')
+      req.on('data', c => { body += c; if (body.length > 4_000) req.destroy() })
+      req.on('end', async () => {
+        try {
+          const o = JSON.parse(body || '{}')
+          const keyword = String(o.keyword ?? '').trim().slice(0, 60)
+          if (keyword === '') return json(res, 400, { error: '要给一个关键词' })
+          const j = await forgetViaBridge(keyword)
+          return json(res, 200, { ok: true, removed: Number(j.removed ?? 0) })
+        } catch (error) {
+          return json(res, 502, { error: '没删成：' + String(error.message) })
+        }
+      })
+      return
+    }
+
+    // 第 2 步：风格画像。只读 state/style-profile.json（由 node lib/style-profile.mjs 生成），只给持口令的人。
+    if (req.method === 'GET' && path === '/api/style') {
+      if (!isAdmin(req)) return json(res, 200, { admin: false })
+      const file = STATE_DIR + '/style-profile.json'
+      if (!fs.existsSync(file)) return json(res, 200, { admin: true, generated: false })
+      return json(res, 200, { admin: true, generated: true, profile: readJson(file, null) })
     }
 
     // 写操作：要口令

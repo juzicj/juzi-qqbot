@@ -222,3 +222,169 @@ test('计数：不传 kind 时归到 unknown，不崩', () => {
   assert.equal(raw.days[day].byKind.unknown, 1)
   fs.rmSync(dir, { recursive: true, force: true })
 })
+
+// ── 2026-12-19 第 0 步：bridge.mjs 三处接入点的记账口径 ──
+// bridge.mjs 不能在测试里直接启动（会连 QQ、起服务），所以把它里面
+// fireProactiveCore / maybeProactivePokeCore / maybeChatterCore 三段原样抠出来，
+// 配上假的 sendTo / onebot / 模型，真的跑一遍，看 state/will-gate.json 怎么记。
+
+const BRIDGE_SRC = fs.readFileSync(new URL('../bridge.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+
+function sliceFn(name) {
+  const start = BRIDGE_SRC.indexOf('async function ' + name + '(')
+  assert.ok(start >= 0, '找不到 ' + name)
+  const end = BRIDGE_SRC.indexOf('\n}\n', start)
+  assert.ok(end > start, '找不到 ' + name + ' 的结尾')
+  return BRIDGE_SRC.slice(start, end + 2)
+}
+
+/** 用抠出来的源码 + 假依赖，组一个可调用的函数。 */
+function buildFromBridge(name, deps) {
+  const keys = Object.keys(deps)
+  const factory = new Function(...keys, sliceFn(name) + '\nreturn ' + name)
+  return factory(...keys.map(k => deps[k]))
+}
+
+function fakeDeps(gate, { failSend = false, replyText = '早呀' } = {}) {
+  const sent = []
+  const logs = []
+  const deps = {
+    cfg: {
+      policy: { allowUsers: ['10001'] },
+      willGate: { enable: true },
+      voice: { enable: false },
+      draw: { enable: false },
+      onebot: { selfIds: [] },
+      pokeProactive: { enable: true, activeFrom: 0, activeTo: 24, idleMinutes: 0, sayChance: 1 },
+      chatter: { quietMinutes: 0, topics: ['随便说'], users: ['10001'], activeFrom: 0, activeTo: 24 },
+    },
+    log: (...a) => logs.push(a.join(' ')),
+    willGate: gate,
+    willGateSignals: () => ({}),
+    runWillGate: async () => ({ sent: true, stage: 'cheap', reason: 'ok' }),
+    willJudge: async () => ({ want: true }),
+    autoRunSlot: () => true,
+    acquireSlot: async () => {},
+    releaseSlot: () => {},
+    runReply: async () => ({ text: replyText, sessionId: 's' }),
+    sessions: {},
+    saveSessions: () => {},
+    extractNotes: (t) => ({ text: t, posts: [], voices: [], drawings: [], sings: [] }),
+    publishQzone: async () => {},
+    speakTo: async () => {},
+    drawFish: async () => {},
+    sendMedia: async () => 0,
+    sendTo: async (_t, text) => {
+      if (failSend) throw new Error('发送失败（假）')
+      sent.push(text)
+    },
+    nowLine: () => '现在',
+    isQuietNight: () => false,
+    vitalityFactor: () => 1,
+    UNREACHABLE: new Set(),
+    reachableUsers: () => ['10001'],
+    isDrifted: () => false,
+    activityAt: new Map(),
+    readJsonNoBom: () => ({}),
+    writeJsonAtomic: () => {},
+    affectionValue: () => 80,
+    onebot: async () => ({}),
+    STATE_DIR: '/nonexistent',
+    path: { join: (...a) => a.join('/') },
+    fs: { existsSync: () => false },
+  }
+  return { deps, sent, logs }
+}
+
+function readGate(gate) {
+  return JSON.parse(fs.readFileSync(gate.file, 'utf8'))
+}
+
+function tmpGate() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'willgate-bridge-'))
+  return { dir, gate: initWillGate({ stateDir: dir }) }
+}
+
+const noWait = async (fn) => {
+  const real = globalThis.setTimeout
+  globalThis.setTimeout = (cb) => real(cb, 0)
+  try { return await fn() } finally { globalThis.setTimeout = real }
+}
+
+test('接入点：主动消息正常发出正文后，今日计数 +1，记在 proactive', async () => {
+  const { dir, gate } = tmpGate()
+  const { deps, sent } = fakeDeps(gate, { replyText: '早呀' })
+  const fn = buildFromBridge('fireProactiveCore', deps)
+  await fn({ userId: '10001', time: '08:00', prompt: '说早安' })
+  assert.deepEqual(sent, ['早呀'])
+  assert.equal(gate.todayCount(), 1)
+  const raw = readGate(gate)
+  assert.deepEqual(Object.keys(raw.days), [gate.dayKey()], '日期键必须是今天，不能是来源名')
+  assert.deepEqual(raw.days[gate.dayKey()].byKind, { proactive: 1 })
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('接入点：主动消息走兜底句时也只记一次 proactive', async () => {
+  const { dir, gate } = tmpGate()
+  const { deps, sent } = fakeDeps(gate, { replyText: '' })
+  const fn = buildFromBridge('fireProactiveCore', deps)
+  await fn({ userId: '10001', time: '08:00', prompt: '说早安' })
+  assert.equal(sent.length, 1)
+  assert.equal(gate.todayCount(), 1)
+  assert.deepEqual(readGate(gate).days[gate.dayKey()].byKind, { proactive: 1 })
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('接入点：主动消息发送失败不计数', async () => {
+  const { dir, gate } = tmpGate()
+  const { deps } = fakeDeps(gate, { failSend: true })
+  const fn = buildFromBridge('fireProactiveCore', deps)
+  await fn({ userId: '10001', time: '08:00', prompt: '说早安' })
+  assert.equal(gate.todayCount(), 0)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('接入点：poke 补话成功发出后，今日计数 +1，记在 poke-say', async () => {
+  const { dir, gate } = tmpGate()
+  const { deps, sent } = fakeDeps(gate)
+  const fn = buildFromBridge('maybeProactivePokeCore', deps)
+  await noWait(() => fn())
+  assert.equal(sent.length, 1, '应该补了一句话')
+  assert.equal(gate.todayCount(), 1)
+  const raw = readGate(gate)
+  assert.deepEqual(Object.keys(raw.days), [gate.dayKey()])
+  assert.deepEqual(raw.days[gate.dayKey()].byKind, { 'poke-say': 1 })
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('接入点：poke 补话发送失败，不计数', async () => {
+  const { dir, gate } = tmpGate()
+  const { deps, sent } = fakeDeps(gate, { failSend: true })
+  const fn = buildFromBridge('maybeProactivePokeCore', deps)
+  await noWait(() => fn())
+  assert.equal(sent.length, 0)
+  assert.equal(gate.todayCount(), 0, '补话没发出去，不该计数')
+  assert.equal(fs.existsSync(gate.file), false, '不该写出任何计数')
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('接入点：闲聊发出后，今日计数 +1，记在 chatter', async () => {
+  const { dir, gate } = tmpGate()
+  const { deps, sent } = fakeDeps(gate, { replyText: '今天风挺大' })
+  const fn = buildFromBridge('maybeChatterCore', deps)
+  await fn()
+  assert.deepEqual(sent, ['今天风挺大'])
+  assert.equal(gate.todayCount(), 1)
+  assert.deepEqual(readGate(gate).days[gate.dayKey()].byKind, { chatter: 1 })
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('接入点：三类各发一次，今日计数 3，byKind 各 1', async () => {
+  const { dir, gate } = tmpGate()
+  await buildFromBridge('fireProactiveCore', fakeDeps(gate).deps)({ userId: '10001', time: '08:00', prompt: 'x' })
+  await noWait(() => buildFromBridge('maybeProactivePokeCore', fakeDeps(gate).deps)())
+  await buildFromBridge('maybeChatterCore', fakeDeps(gate).deps)()
+  assert.equal(gate.todayCount(), 3)
+  assert.deepEqual(readGate(gate).days[gate.dayKey()].byKind, { proactive: 1, 'poke-say': 1, chatter: 1 })
+  fs.rmSync(dir, { recursive: true, force: true })
+})
