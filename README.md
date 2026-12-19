@@ -10,11 +10,11 @@
 
 | 层 | 实现 | 说明 |
 |---|---|---|
-| 主程序 `bridge.mjs` | Node.js 单线程 ESM，**11386 行单文件** | 只 import `node:` 内置模块（http/fs/crypto/child_process...），零第三方包。没有 `package.json`，没有 `node_modules` |
-| 模块 | `lib/` 下 9 个 `.mjs` | 手写模块系统，用相对 import 串起来，不是 npm 包 |
+| 主程序 `bridge.mjs` | Node.js 单线程 ESM，**11815 行单文件** | 只 import `node:` 内置模块（http/fs/crypto/child_process...），零第三方包。没有 `package.json`，没有 `node_modules` |
+| 模块 | `lib/` 下 11 个 `.mjs` | 手写模块系统，用相对 import 串起来，不是 npm 包 |
 | 数据 | `state/` 下 75 个 JSON 文件 | **没有数据库服务**（无 MySQL/Redis/sqlite 进程）。写入是「读整份 → 改 → 写 tmp → rename」原子写 |
-| 容错 | 218 个 try 块 + 顶层 `uncaughtException` | 漏网异常 `process.exit(1)`，靠 systemd 自动拉起——**刻意设计的"崩溃即重启"自愈策略**，不是缺陷 |
-| 外围进程 | 4 个 systemd 单元 + Docker | `qqbot-bridge` / `qqbot-napcat` / `qqbot-sf-tts` / `qqbot-qr-sync`，NapCat 跑容器，各司其职、故障隔离 |
+| 容错 | 226 个 try 块 + 顶层 `uncaughtException` | 漏网异常 `process.exit(1)`，靠 systemd 自动拉起——**刻意设计的"崩溃即重启"自愈策略**，不是缺陷 |
+| 外围进程 | 6 个 systemd 单元 + Docker | `qqbot-bridge` / `qqbot-napcat` / `qqbot-sf-tts` / `qqbot-showcase` / `qqbot-tunnel` / `qqbot-qr-sync`，NapCat 跑容器，各司其职、故障隔离 |
 | 回退链路 | `dsh` CLI（独立子系统，191 个 npm 包） | 直连 DeepSeek 失败时才走，**不属于桥本体**，不破坏"主程序零依赖"的说法 |
 
 > 为什么这么设计：单机、16 个用户、数据不到 1MB，加依赖/上数据库只会多一个坏点和一个故障面。要扩展，第一步是 SQLite WAL，不是 MySQL。可移植性是拷文件夹就跑，代价是单线程撞上 CPU 密集任务会阻塞。
@@ -101,6 +101,31 @@ node tools/test-memory-retrieve.mjs   # 记忆检索合成测试
 node tools/demo-memory-retrieve.mjs   # 记忆检索对照演示（合成数据）
 ```
 
+### 人格一致性判定器（2026-12 起）
+
+把「她像不像她自己」变成可重跑的数字：规则集 + 判定器 + 回归测试集 + PCS。
+
+```bash
+node tools/persona-judge.mjs        # 判定历史回复，算一致率，导出回归集
+node tools/persona-kappa.mjs        # 判定器效度（与人工标注对比，算 Cohen's κ）
+node tools/persona-sample.mjs       # 采样 + 算 PCS（要花 API 额度）
+node --test "test/*.test.mjs"       # 单元测试（41 条）
+```
+
+| 文件 | 说明 |
+|---|---|
+| `tools/persona-rules.mjs` | 10 条规则，每条带 `AGENTS.md` 行号出处，hard/soft 分层 |
+| `tools/persona-judge.mjs` | 扫全部历史，算一致率，定位低分，导出 834 条回归集 |
+| `tools/persona-sample.mjs` | 真实调模型采样，算自洽率与 PCS |
+| `tools/persona-kappa.mjs` | 判定器 vs 人工标注，算 Cohen's κ |
+| `tools/persona-ab*.mjs` | 配对 A/B 实验（修 prompt 前后的显著性检验） |
+| `lib/will-gate.mjs` | 主动行为意愿门（三层：本地信号 → LLM 评审 → 决策） |
+| `test/` | 单元测试（意愿门 22 + 人格规则 19） |
+
+> 判定单位：**一行日志 = 一个已发送气泡**（`sendBubbles` 每发一个就记一行），
+> 一轮回复 = 同收件人连续、中间没人插话的一组气泡。
+
+
 ## 公网展示页（可选）
 
 `tools/showcase.mjs` 是一个独立进程，只读地展示她今天在干什么、最近聊了什么，页面里还能直接跟她对话和发语音。它不写任何状态、不碰 OneBot，挂了也不影响她聊天。
@@ -119,14 +144,31 @@ node tools/showcase.mjs
 - 展示页本身不含公网地址，部署时用 `SHOWCASE_PUBLIC_HOST` 注入；机主 QQ 用 `SHOWCASE_OWNER` 注入，代码里只留占位号 `1000000001`
 - **电脑端要能直接说话，页面必须走 https**：`getUserMedia` 只在 secure context 可用，`http://IP:8080` 下 `navigator.mediaDevices` 是 `undefined`，页面会自动降级成"传一段录音"。没有域名时用 `cloudflared` 临时隧道即可（`qqbot-tunnel.service`，`qqbot-tunnel-url` 取当前地址），细节见 `docs/cloud-server/备份与https-2026-12-11.md`
 
+## 最近这几轮做了什么（2026-12）
+
+四份文档，按读的顺序：
+
+| 文档 | 回答什么问题 |
+|---|---|
+| [人格一致性判定器与 PCS](docs/人格一致性判定器与PCS-2026-12-18.md) | 「她像不像她自己」怎么变成可重跑的数字？判定单位是什么？κ 是多少？ |
+| [GitHub 同类项目对照](docs/GitHub同类项目对照-2026-12-19.md) | 同赛道 18 个项目精读，各自优缺点，大肥鱼缺什么？ |
+| [主动行为意愿门](docs/主动行为意愿门-2026-12-19.md) | 定时器只管「什么时候」，意愿门管「她想不想说」。三层结构与实测 |
+| [修改优化路径](docs/修改优化路径-2026-12-19.md) | 接下来按什么顺序改？每条的依据、依赖、验收是什么？ |
+
+一句话串起来：**先把「她是谁」变成可测量的（判定器 + 回归集 + CI），
+再把主动行为从「到点就发」改成「她想发才发」（意愿门），
+然后照着调研结论和实测数据排后续四步。**
+
+
 ## 目录
 
 | 路径 | 说明 |
 |---|---|
 | `bridge.mjs` | 桥本体（Node，零 npm 依赖） |
 | `config.example.json` | 配置模板，无密钥 |
-| `lib/` | 记忆检索、情绪、语音、自检等模块 |
-| `tools/` | 守护、巡检、测试、画图、邮件等脚本 |
+| `lib/` | 记忆检索、情绪、语音、意愿门、自检等模块 |
+| `tools/` | 守护、巡检、测试、画图、邮件、人格判定器等脚本 |
+| `test/` | 单元测试（`node --test "test/*.test.mjs"`） |
 | `skills/dafeiyu-memory/` | 记忆系统说明 |
 | `docs/` | 项目地图、补强路线、语音说明等 |
 | `workspace/` | 人设（`AGENTS.md`）与运行时产出目录 |
