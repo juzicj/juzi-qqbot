@@ -19,7 +19,7 @@ import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import os from 'node:os'
 import { StringDecoder } from 'node:string_decoder'
-import { gzipSync } from 'node:zlib'
+import { gzipSync, gunzipSync } from 'node:zlib'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { initLog, log, dayKey } from './lib/log.mjs'
@@ -62,6 +62,17 @@ import { isPathCommand, resolveFromRoot } from './lib/project-paths.mjs'
 import { cheapGate, runWillGate, initWillGate } from './lib/will-gate.mjs'
 import { createOneBotQQAdapter } from './adapters/onebot-qq.mjs'
 import { decideBeforeReply, decisionBlock } from './lib/pre-decision.mjs'
+import {
+  hourHistogramFromChatLines,
+  nextFireFromHistory,
+  pickWeightedHour,
+  createPendingAskState,
+  rememberPendingAsk,
+  takePendingAsk,
+  markPendingAskDone,
+  pendingAskPrompt,
+  promisedAskSnippets,
+} from './lib/proactive-schedule.mjs'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const CONFIG_PATH = path.join(ROOT, 'config.json')
@@ -1216,11 +1227,13 @@ function extractNotes(text, qq) {
   if (hots.length > 0) {
     const today = dayKey()
     memory.hot[today] = [...(memory.hot[today] ?? []), ...hots]
+    for (const item of hots) noteMemoryAudience(item, qq)
     evictToArchive(memory, evictOpts())
     saveMemory()
   }
   if (colds.length > 0) {
     for (const item of colds) if (!memory.cold.includes(item)) memory.cold.push(item)
+    for (const item of colds) noteMemoryAudience(item, qq)
     evictToArchive(memory, evictOpts())
     saveMemory()
   }
@@ -1768,6 +1781,22 @@ function defragBubbles(bubbles) {
   return deduped
 }
 
+/** 只有响应能确认发出时才算成功。没有 retcode、也没有 message_id 时，不把待问记成已问。 */
+function onebotSendConfirmed(body) {
+  if (!body || typeof body !== 'object') return false
+  // 和 onebotCore 一样看整段响应：serverErrorCode 168 可能不在 message/wording 里。
+  // retcode 0 但带风控码时消息其实没发出去，不算确认发出。
+  // 2026-12-19 第五轮：message 有值（如 ok）时也要看整段响应，168 可能写在 data 的其他字符串字段里。
+  let whole = ''
+  try { whole = JSON.stringify(body) || '' } catch { whole = '' }
+  const riskText = [body.message, body.wording, whole].map(x => (x == null ? '' : String(x))).join('\n')
+  if (/安全风险|serverErrorCode.*168|使用受限/.test(riskText)) return false
+  if (Number(body.serverErrorCode ?? body.data?.serverErrorCode) === 168) return false
+  if (body.retcode === 0 || body.retcode === '0') return true
+  if (body.data && body.data.message_id !== undefined && body.data.message_id !== null) return true
+  return false
+}
+
 async function sendBubbles(target, text, maxBubbles = cfg.policy.maxBubbles, logToChat = true) {
   const kept = defragBubbles(splitBubbles(text, maxBubbles))
   // 长回复里插一个明显更长的停顿：像人说完一半去想了下，不是一口气打完
@@ -1775,6 +1804,7 @@ async function sendBubbles(target, text, maxBubbles = cfg.policy.maxBubbles, log
     ? 1 + Math.floor(Math.random() * (kept.length - 1))
     : -1
 
+  let sent = 0
   for (let i = 0; i < kept.length; i++) {
     if (i > 0) {
       let wait
@@ -1795,11 +1825,16 @@ async function sendBubbles(target, text, maxBubbles = cfg.policy.maxBubbles, log
     const payload = target.type === 'group'
       ? { group_id: Number(target.groupId), message: kept[i], auto_escape: true }
       : { user_id: Number(target.userId), message: kept[i], auto_escape: true }
-    await onebot(target.type === 'group' ? 'send_group_msg' : 'send_private_msg', payload)
+    const body = await onebot(target.type === 'group' ? 'send_group_msg' : 'send_private_msg', payload)
+    // 正常返回但响应里没有成功标记时，不算确认发出
+    const confirmed = onebotSendConfirmed(body)
+    if (confirmed) sent += 1
     // 体检报告这类"系统通知"不该混进她的说话记录（2026-11-20 修：
     // 每天 04:00 那条把 chat-*.log 的回复覆盖率/条数统计带偏）
-    if (logToChat) chatLog('out', target.type === 'group' ? `群${target.groupId}` : target.userId, kept[i])
+    // 2026-12-19 第四轮：响应没确认发出的这一条不写进聊天记录，免得日志像她已经说出
+    if (logToChat && confirmed) chatLog('out', target.type === 'group' ? `群${target.groupId}` : target.userId, kept[i])
   }
+  return sent
 }
 
 function sendTo(target, text, options = {}) {
@@ -1816,12 +1851,15 @@ async function sendToCore(target, text, options = {}) {
   const { now, later } = splitReply(text)
   // options.chatLog === false：这是系统通知，不是她在说话，别写进 chat-*.log
   const logToChat = options.chatLog !== false
-  if (now !== '') await sendBubbles(target, now, budget, logToChat)
+  let sent = 0
+  if (now !== '') sent += await sendBubbles(target, now, budget, logToChat)
   if (later !== '') {
     // 想起来再补一句：隔几秒单独发，像人突然又想到什么
     await new Promise(r => setTimeout(r, cfg.policy.delayedMs))
-    await sendBubbles(target, later, budget, logToChat)
+    sent += await sendBubbles(target, later, budget, logToChat)
   }
+  // 正文拆完没有可发内容（空串 / 全被 defrag 丢掉）时返回 0；调用方据此判断是否真发出
+  return sent
 }
 
 // ---------------------------------------------------------------- dsh 调用
@@ -2940,8 +2978,10 @@ function qzoneDirection() {
 }
 
 /**
- * 用她自己的真实发言做示范。
- * 比任何人设规则都管用——不是在描述她该怎么说话，是让她看自己上次怎么说的。
+ * 2026-12-19：不再把她过去的短句当「学语气」示范喂回去。
+ * 对照文档写过风格卡注入会降低人格一致性；recentSelfLines 等于自造风格卡，
+ * 还会让回复越来越像自己刚才那几句。
+ * 现在 recentSelfLines 固定返回空串，不再列出任何原话；变化交给场合提示，不恢复 registers。
  */
 function recentSelfLines(limit = 3) {
   let raw = ''
@@ -2950,41 +2990,64 @@ function recentSelfLines(limit = 3) {
   } catch {
     return ''
   }
-  const lines = raw.split('\n').filter(line => line.includes(' → ') && !line.includes('空间动态'))
-  // 跨更宽的窗口取样，并**排除最近 15 条**：
-  // 否则她一直在模仿自己刚才那几分钟，越模仿越固定。
-  const pool = lines.slice(-200, -15)
-  const scored = []
-  for (const line of pool) {
-    const said = line.replace(/^\[[^\]]+\]\s*→\s*[^:]+:\s*/, '').trim()
-    const flat = said.replace(/ ⏎ /g, ' ')
-    if (flat.length < 1 || flat.length > 30) continue
-    if (/^[\d\s\W]+$/.test(flat)) continue
-    let score = 0
-    if (flat.length <= 4) score += 3
-    if (/[嗯哦啊吧呗嘛呀啧呢？…]/.test(flat)) score += 2
-    if (flat.length >= 20) score += 2 // 长句也留样本，别只喂短句
-    scored.push({ flat, score, len: flat.length })
-  }
-  // 短 / 中 / 长 各挑一条，长度分布别单一
-  const buckets = [
-    scored.filter(s => s.len <= 5),
-    scored.filter(s => s.len > 5 && s.len <= 14),
-    scored.filter(s => s.len > 14),
-  ]
-  const picked = []
-  for (const bucket of buckets) {
-    const best = bucket.sort((a, b) => b.score - a.score).find((item, index, array) =>
-      !picked.includes(item.flat) && array.findIndex(x => x.flat === item.flat) === index)
-    if (best) picked.push(best.flat)
-  }
-  if (picked.length === 0) return ''
-  return `【你最近是这么说话的（学语气，别抄内容）：\n${picked.map(s => `「${s}」`).join('\n')}】\n`
+  // 不再把最近原话贴回提示里。贴出来本身就会让下一句跟着那些短句走。
+  void limit
+  void raw
+  return ''
 }
 /**
- * 她最近说过的话，用来做"别重复"的负面清单。
- * 跟 recentSelfLines 正好相反：那个是喂风格，这个是禁句式。
+ * 按场合给一点「长短/开头可以不同」的提示，不指定换成哪种语气档位。
+ * 不恢复 registers 轮换；人设硬规则照旧。
  */
+function occasionVarietyHint({ trivial, asksThinking, emotional, multi } = {}) {
+  let tip = ''
+  if (emotional) {
+    tip = '他情绪不轻：先接住，长短跟他这一句匹配；别套你最近常用的那几句口头禅'
+  } else if (multi) {
+    tip = '他连着好几句：回的结构和开头可以跟平时单句不一样，别每句都同一开场'
+  } else if (asksThinking) {
+    tip = '他在问事：先答再聊；开头和长短都可以跟你上一句不一样'
+  } else if (trivial) {
+    tip = '这句是随口一说：可以只回两三个字，或者反问一句，别写成完整段落'
+  } else {
+    tip = '平常说话：语气、长度、开头都可以跟你上一句不一样，别总是一个样子'
+  }
+  return '\n\n【' + tip + '。还是你自己的说法，别为了换而换成人设里没有的腔调。】'
+}
+/**
+ * 回复风格别总是一个样子：看她最近几条回复的开头和长度。
+ * - 最近 4 条里有 3 条以上开头第一个字相同 → 提醒这次换个开场
+ * - 最近 4 条长度都落在同一个窄区间（最长最短差不超过 6 字）→ 提醒这次换个长短
+ * 只指出「别重复」，不规定换成哪种语气，也不放宽任何字数上限。
+ * 样本不够（少于 3 条）时不加提示。
+ */
+function recentVarietyHint() {
+  let raw = ''
+  try {
+    raw = readLogTail(path.join(LOG_DIR, 'chat-' + dayKey() + '.log'))
+  } catch {
+    return ''
+  }
+  const mine = raw.split('\n')
+    .filter(line => line.includes(' → ') && !line.includes('空间动态') && !line.includes('[图]') && !line.includes('[语音]'))
+    .map(line => line.replace(/^\[[^\]]+\]\s*→\s*[^:]+:\s*/, '').trim())
+    .filter(text => text.length >= 2)
+    .slice(-4)
+  if (mine.length < 3) return ''
+  const heads = mine.map(t => t.replace(/^[\s「『"“（(]+/, '').replace(/\s+/g, '').slice(0, 1))
+  const headCount = new Map()
+  for (const h of heads) headCount.set(h, (headCount.get(h) ?? 0) + 1)
+  const topHead = [...headCount.entries()].sort((a, b) => b[1] - a[1])[0]
+  const sameHead = topHead && topHead[1] >= 3 ? topHead[0] : ''
+  const lens = mine.map(t => t.replace(/\s/g, '').length)
+  const sameLen = Math.max(...lens) - Math.min(...lens) <= 6
+  const bits = []
+  // 2026-12-19 第五轮：不把那个开头的字贴回去，只提醒开头重复了
+  if (sameHead) bits.push('你最近几条的开头都一样，这次换个开场')
+  if (sameLen) bits.push(`你最近几条都在 ${Math.min(...lens)} 到 ${Math.max(...lens)} 字之间，这次换个长短，可以只回几个字，也可以在上限内多说一句`)
+  if (bits.length === 0) return ''
+  return '\n\n【' + bits.join('；') + '。还是你自己的说法，别为了换而换成人设里没有的腔调。】'
+}
 function recentRepeatLines(limit = 6) {
   let raw = ''
   try {
@@ -2996,15 +3059,8 @@ function recentRepeatLines(limit = 6) {
     .filter(line => line.includes(' → ') && !line.includes('空间动态') && !line.includes('[图]') && !line.includes('[语音]'))
     .map(line => line.replace(/^\[[^\]]+\]\s*→\s*[^:]+:\s*/, '').trim())
     .filter(text => text.length >= 2 && text.length <= 32)
-  const seen = new Set()
-  const picked = []
-  for (const text of mine.reverse()) {
-    if (seen.has(text)) continue
-    seen.add(text)
-    picked.push(text)
-    if (picked.length >= limit) break
-  }
-  return picked.reverse()
+  // 保留重复：调用方只看有没有重复，不再把原句贴进提示
+  return mine.slice(-limit)
 }
 
 function isAllowedUser(userId) {
@@ -5335,6 +5391,7 @@ ${numbered}
     // 2026-11-05 新增：扮演（心里有气但不说 / 漏半句真话）
     { name: '扮演', text: maskBlock(maskNow, willLeak), tier: 'mid' },
     // 2026-11-05 新增：她说过且被接住的原话（训练出来的语气证据）
+    // 2026-12-19：voiceBankBlock 已改为空串，不再把语料原话贴回提示
     { name: '语料', text: voiceBankBlock(), tier: 'low' },
     { name: '多线程', text: multiBlock, tier: 'low' },
     { name: '画图', text: doodle, tier: 'low' },
@@ -5502,10 +5559,11 @@ ${numbered}
   if (redbag) {
     task += '\n\n【他这条消息里带了红包。别装没看见，也不用感恩戴德，按你的性子回应；收不收自己决定，别说"谢谢老板"这种。】'
   }
-  // 反重复：把她最近说的话拎出来，明确要求换说法
-  const repeats = recentRepeatLines(6)
-  if (repeats.length > 0) {
-    task += '\n\n【你最近老用这几句，这次别再用同一套：' + repeats.join(' / ') + '】'
+  // 反重复：2026-12-19 第四轮起不再把她最近说过的短句原文贴进提示（原话会把下一句拉回同样的说法），
+  // 只在这些短句里确实有重复时提醒一句，不引用原句。
+  const repeats = recentRepeatLines(12)
+  if (repeats.length > 0 && new Set(repeats).size < repeats.length) {
+    task += '\n\n【你最近有几句说法重复了，这次换个说法，别再重复。】'
   }
   // 2026-11-06：整句拦不住的还有一种——**收尾词重复**。
 // 她连着用"早点睡"当万能结尾，看起来就是模板。
@@ -5520,14 +5578,18 @@ ${numbered}
     const tailCount = new Map()
     for (const tail of tails.slice(-40)) tailCount.set(tail, (tailCount.get(tail) ?? 0) + 1)
     const hot = [...tailCount.entries()].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k)
-    if (hot.length > 0) task += '\n\n【你最近老用这几个词收尾：' + hot.join(' / ') + '。这次换个落点。】'
+    // 2026-12-19 第四轮：同样不把收尾原词贴回去，只提醒换个落点
+    if (hot.length > 0) task += '\n\n【你最近老用同样的词收尾。这次换个落点。】'
   } catch { /* 读不到就算了 */ }
 }
 // 底层语气：每句换一个档，主体人设不变
-  const reg = nextRegister()
-  if (reg) {
-    task += '\n\n【这次说话的底色：' + reg.name + '——' + reg.hint + '。人设照旧，只换这一层语气。】'
-    log('REGISTER ' + reg.name)
+  // 2026-12-19：不再注入语气档位（风格卡），也不再喂「学语气」示范。
+  // 对照文档：风格卡注入会降低人格一致性。registers / registerMode 配置保留不删。
+  // 这里只处理「最近开头/长短重复」；按场合的变化提示在长度档算完后再加。
+  const variety = recentVarietyHint()
+  if (variety) {
+    task += variety
+    log('VARIETY ' + variety.replace(/\s+/g, ' ').slice(0, 80))
   }
 
   // 输出长度的硬上限。模型不守软约束（实测偶尔吐 800 字），这里给死。
@@ -5593,6 +5655,15 @@ ${numbered}
       task += '\n\n【这次硬性限制：不超过 120 个字。他要你说清楚才多说，别自己加戏。】'
     }
     log(`LEN tier=${capTier} hisLen=${hisLen} group=${isGroup ? 1 : 0}`)
+  }
+
+  // 场合变化：跟 trivial/emotional/multi 走，不指定语气档位
+  {
+    const occasion = occasionVarietyHint({ trivial, asksThinking, emotional, multi })
+    if (occasion) {
+      task += occasion
+      log('VARIETY-OCC ' + occasion.replace(/\s+/g, ' ').slice(0, 80))
+    }
   }
 
   // 回应形态别只有一个模子。
@@ -5701,22 +5772,33 @@ ${numbered}
     task += `\n\n【现在是凌晨 ${hour} 点。你很困。回复很短，最多两条，不损他，语气软一点。】`
   }
 
-  // 上次没回的那条，这次顺口补一句
-  const missed = takeIgnored(userId)
-  if (missed !== '') {
-    task += `\n\n【提醒：上次他发的「${missed}」你没回。可以顺口提一句，别郑重庆祝。】`
-  }
+  // 上次没回的那条，等确认这一轮会继续回复之后再取（见下面生成前决策）。
 
   // 2026-12-19 第 3 步：生成前决策层（最小可用版，本地规则，不调模型）。
-  // 先决定这一轮 reply / ignore / short，再把明确决策拼进 prompt。
+  // 先决定这一轮 reply / ignore / short；ignore 这一轮直接不生成、不发送。
+  // 危机、急事、问句、群里点名（含叫她名字 / 提她的梗）由决策层判成 reply，必须回。
+  // 只影响回复别人的消息，不碰主动发送，也不提高主动频率。
+  const decision = decideBeforeReply({
+    text,
+    isGroup,
+    mentioned: mentioned || keywordTarget !== '',
+    vitality: vitalityFactor(),
+    mood: currentMood()?.type ?? '',
+  })
+  // 上次没回的那条，这次顺口补一句。只在确认这一轮会继续回复时取出；ignore 这一轮不消耗它。
+  if (decision.act !== 'ignore') {
+    const missed = takeIgnored(userId)
+    if (missed !== '') {
+      task += `\n\n【提醒：上次他发的「${missed}」你没回。可以顺口提一句，别郑重庆祝。】`
+    }
+  }
   {
-    const decision = decideBeforeReply({
-      text,
-      isGroup,
-      mentioned,
-      vitality: vitalityFactor(),
-      mood: currentMood()?.type ?? '',
-    })
+    if (decision.act === 'ignore') {
+      // 这一轮不回：这一条记下来，下次真正回复时顺口补一句。不发送任何消息。
+      rememberIgnored(userId, text)
+      log(`DECIDE-SKIP 这一轮不回（${decision.reason}）by=${userId}`)
+      return
+    }
     task += '\n\n' + decisionBlock(decision)
     log(`DECIDE ${decision.act} ${decision.reason}`)
   }
@@ -5806,6 +5888,7 @@ ${numbered}
       // 模型已经回来了，名额到此为止：下面全是"演给人看"的时间，不占并发。
       freeSlot()
       const reply = extractNotes(result.text, userId)
+      if (!isGroup) notePromisedAsks(reply.text, userId)
       log(`RAW 原始输出：${JSON.stringify(String(result.text).slice(0, 120))}`)
       log(`RAW 解析后：正文=${JSON.stringify(reply.text.slice(0, 60))} 语音=${(reply.voices ?? []).length} 表情=${(reply.stickers ?? []).length} @=${(reply.mentions ?? []).length} 图=${(reply.pictures ?? []).length}`)
       // 2026-11-05 加：每轮记一行可统计的指标，用来做"改前/改后"对比
@@ -6530,6 +6613,7 @@ async function fireProactiveCore(item) {
     // 定时任务也得走抽标记这条路：她可能在这条里写 [记：…] / [语音：…]，
     // 直接发原文等于把标签当正文推给他。
     const reply = extractNotes(result.text, userId)
+    notePromisedAsks(reply.text, userId)
     for (const content of reply.posts) {
       await publishQzone(content).catch(error => log('ERR  发动态失败', error.message))
     }
@@ -6588,6 +6672,16 @@ if (cfg.proactive.enable && cfg.proactive.items.length > 0) {
     end.setHours(to[0] ?? 9, to[1] ?? 0, 0, 0)
     const span = Math.max(60_000, end.getTime() - start.getTime())
     let at = start.getTime() + Math.random() * span
+    // 有历史聊天时段时，改落到实际活跃的小时；没有数据则仍用原来的早上窗口。
+    // 每天仍只排一次，不增加发送次数。
+    const hist = loadChatterHourHist()
+    const hour = hist ? pickWeightedHour(hist, { activeFrom: 0, activeTo: 24 }) : null
+    if (hour != null) {
+      const slot = new Date()
+      slot.setSeconds(0, 0)
+      slot.setHours(hour, Math.floor(Math.random() * 60), 0, 0)
+      at = slot.getTime()
+    }
     // 今天这条已经发过 → 无条件排到明天（同一条消息一天只发一次）
     if (at <= Date.now() || firedProactiveOn[String(index)] === dayKey()) at += 86_400_000
     timerState[`proactive:${index}`] = at
@@ -6642,6 +6736,18 @@ if (cfg.proactive.enable && cfg.proactive.items.length > 0) {
  * 随机间隔、只在活跃时段、刚聊过就不打扰——不然就是骚扰而不是"废话"。
  */
 const chatterTimer = { handle: null }
+let pendingAskState = createPendingAskState()
+function loadPendingAsks() {
+  try {
+    const raw = readJsonNoBom(path.join(STATE_DIR, 'pending-asks.json'))
+    pendingAskState = createPendingAskState(raw)
+  } catch { pendingAskState = createPendingAskState() }
+}
+function savePendingAsks() {
+  try { writeJsonAtomic(path.join(STATE_DIR, 'pending-asks.json'), pendingAskState) } catch {}
+}
+loadPendingAsks()
+
 
 // ---------------------------------------------------------------- 主动拍一拍
 /**
@@ -6855,7 +6961,6 @@ async function maybeChatterCore() {
     return
   }
   const topic = cfg.chatter.topics[Math.floor(Math.random() * cfg.chatter.topics.length)]
-  const prompt = nowLine() + '。' + `【定时任务，现在没人跟你说话。你自己找点事说：${topic}。从生活碎片里挑一条，直接开口，别问"在吗"，别解释这是定时任务。】`
   const key = `private:${userId}`
   // 意愿门：闲聊最容易变成骚扰 —— 「隔一阵子自己找句话说」如果不管状态，
   // 就是她心情不好的时候也在硬找话聊。这里过一道她想不想说话的判断。
@@ -6872,13 +6977,20 @@ async function maybeChatterCore() {
     log(`WILL 闲聊通过意愿门（${verdict.stage}）：${verdict.reason}`)
   }
   if (!autoRunSlot('自动闲聊')) return
-  log(`CHATTER -> ${userId}：${topic}`)
+  // 待问：名额拿到之后只预览、不标记；等这一轮正文确实发出去之后再标成已问。
+  // 模型失败或发送失败时不标记，下次还能再问。
+  const taken = takePendingAsk(pendingAskState, { target: userId, mark: false })
+  let pendingAskDelivered = false
+  const askPart = pendingAskPrompt(taken.item)
+  const prompt = nowLine() + '。' + `【定时任务，现在没人跟你说话。你自己找点事说：${topic}。从生活碎片里挑一条，直接开口，别问"在吗"，别解释这是定时任务。】` + askPart
+  log(`CHATTER -> ${userId}：${topic}${taken.item ? '（带待问）' : ''}`)
   await acquireSlot()
   try {
     const result = await runReply(prompt, key, sessions[key])
     sessions[key] = result.sessionId
     saveSessions()
     const reply = extractNotes(result.text, userId)
+    notePromisedAsks(reply.text, userId)
     for (const content of reply.posts) {
       await publishQzone(content).catch(error => log('ERR  发动态失败', error.message))
     }
@@ -6897,7 +7009,11 @@ async function maybeChatterCore() {
     }
     // 2026-12-15：静默兜底（主动消息 / 闲聊共用这条路）
     const mediaSent = await sendMedia({ type: 'private', userId }, reply)
-    if (reply.text !== '') await sendTo({ type: 'private', userId }, reply.text)
+    if (reply.text !== '') {
+      // sendTo 正常返回不等于发出：拆完可能没有气泡；只有计数 > 0 才算正文发出
+      const n = await sendTo({ type: 'private', userId }, reply.text)
+      pendingAskDelivered = Number(n) > 0
+    }
     else if (mediaSent === 0 && (reply.voices ?? []).length === 0 && (reply.sings ?? []).length === 0) {
       log('EMPTY 整轮没有可发内容，补一条兜底')
       await sendTo({ type: 'private', userId }, '……我刚想说的又忘了。你找我有事？')
@@ -6906,14 +7022,69 @@ async function maybeChatterCore() {
   } finally {
     releaseSlot()
   }
+  // 正文真正发出去了才算问过；空内容 / 发送抛错 / 兜底那句都不算
+  if (taken.item && pendingAskDelivered) {
+    pendingAskState = markPendingAskDone(pendingAskState, taken.item)
+    savePendingAsks()
+  }
 }
 
 let chatterPlanned = false
+function loadChatterHourHist() {
+  // 从已有聊天日志估时段；无数据则返回 null，调度回退保守均匀且不更勤
+  try {
+    const files = fs.readdirSync(LOG_DIR).filter(f => /^chat-\d{4}-\d{2}-\d{2}\.log$/.test(f)).sort().slice(-14)
+    const lines = []
+    for (const f of files) {
+      try {
+        const raw = fs.readFileSync(path.join(LOG_DIR, f), 'utf8')
+        for (const line of raw.split('\n')) {
+          const m = /^\[(\d{2}):\d{2}:\d{2}\]/.exec(line)
+          if (m) lines.push({ time: m[1] + ':00:00' })
+        }
+      } catch {}
+    }
+    if (lines.length < 8) return null
+    return hourHistogramFromChatLines(lines)
+  } catch {
+    return null
+  }
+}
+
 function scheduleChatter() {
   if (!cfg.chatter.enable) return
   clearTimeout(chatterTimer.handle)
-  const at = nextFireAt('chatter', cfg.chatter.minMinutes, cfg.chatter.maxMinutes, chatterPlanned)
+  // 启动时若上次已排好且还没到，沿用，避免重启把下一次提前
+  if (!chatterPlanned && typeof timerState.chatter === 'number' && timerState.chatter > Date.now()) {
+    const kept = timerState.chatter
+    chatterPlanned = true
+    const delay = Math.max(5_000, kept - Date.now())
+    chatterTimer.handle = setTimeout(async () => {
+      try {
+        await maybeChatter()
+      } catch (error) {
+        log('ERR  自动闲聊失败', error.message)
+      }
+      scheduleChatter()
+    }, delay)
+    log(`下次可能主动找你：沿用已排定的时间，约 ${Math.round(delay / 60_000)} 分钟后`)
+    return
+  }
+  const hist = loadChatterHourHist()
+  const planned = nextFireFromHistory({
+    minMinutes: cfg.chatter.minMinutes,
+    maxMinutes: cfg.chatter.maxMinutes,
+    hist,
+    activeFrom: cfg.chatter.activeFrom,
+    activeTo: cfg.chatter.activeTo,
+  })
+  // 与旧 timerState 兼容：仍写入 chatter 键，供重启沿用
+  timerState.chatter = planned.at
+  try { saveTimers() } catch {}
+  const at = planned.at
   chatterPlanned = true
+  if (planned.mode === 'history-weighted') log(`CHATTER 下次按时段分布约 ${planned.hour} 点（保守间隔）`)
+  else log('CHATTER 无历史时段数据，回退均匀间隔（不提高频率）')
   const delay = Math.max(5_000, at - Date.now())
   chatterTimer.handle = setTimeout(async () => {
     try {
@@ -7530,6 +7701,113 @@ function parsePerPersonAffection(raw) {
 }
 
 /** 昨天/今天她"应该是什么状态"，连同四层记忆拼成一块塞给她。 */
+/** 记下这条热/冷记忆是在和谁聊天时写下的。同一句话被不同的人说过就标成无法判断，检索时保留。 */
+/** 她在回复里说明之后再问的事，记成待问。只认明确的将来说法，当前正在问的句子不记。 */
+function notePromisedAsks(text, target) {
+  const who = String(target ?? '').trim()
+  if (!who) return
+  let changed = false
+  for (const piece of promisedAskSnippets(text)) {
+    const before = pendingAskState
+    pendingAskState = rememberPendingAsk(pendingAskState, { target: who, text: piece, source: 'her-promise' })
+    if (pendingAskState !== before && pendingAskState.items.length !== before.items.length) changed = true
+  }
+  if (changed) savePendingAsks()
+}
+
+/**
+ * 读某一天的聊天原文：明文优先，没有再试归档 gzip。
+ * 夜间归属和展示页一样，归档里的当天记录也要能判断。
+ */
+function readDayChatRaw(dayStr) {
+  // 同一天可能同时有归档、轮转文件和明文。只读其中一份会漏掉别人，从而误归。
+  let raw = ''
+  const add = (file, gz) => {
+    try {
+      if (!fs.existsSync(file) || fs.statSync(file).size <= 0) return
+      const buf = fs.readFileSync(file)
+      const text = gz ? gunzipSync(buf).toString('utf8') : buf.toString('utf8')
+      if (!text) return
+      if (raw && !raw.endsWith('\n')) raw += '\n'
+      raw += text
+    } catch { /* 读不到就跳过这一份 */ }
+  }
+  add(path.join(LOG_DIR, 'archive', `chat-${dayStr}.log.gz`), true)
+  try {
+    const rot = fs.readdirSync(LOG_DIR).filter(f => f.startsWith(`chat-${dayStr}.log-`)).sort()
+    for (const f of rot) add(path.join(LOG_DIR, f), false)
+  } catch { /* 没有轮转文件 */ }
+  add(path.join(LOG_DIR, `chat-${dayStr}.log`), false)
+  return raw
+}
+
+/**
+ * 夜间日记写进热/温/冷的内容属于谁：只看当天聊天日志里出现过的对话对象。
+ * 私聊对象是 QQ 号；群聊（「群…」）里有别人，算作无法判断。
+ * 只有当天所有来往都只涉及同一个人时，才把这一天的夜间记忆归给这个人；
+ * 涉及多个人、有群聊、或日志读不到，返回 ''，不记归属，检索时保守保留。
+ */
+function nightAudienceOfDay(dayStr) {
+  const raw = readDayChatRaw(dayStr)
+  if (!raw) return ''
+  const peers = new Set()
+  for (const line of raw.split('\n')) {
+    const m = /^\[\d\d:\d\d:\d\d\]\s*[←→]\s*(\S+?):/.exec(line)
+    if (!m) continue
+    const who = m[1]
+    if (who === '空间动态') continue
+    if (!/^\d{5,12}$/.test(who)) return ''
+    peers.add(who)
+  }
+  return peers.size === 1 ? [...peers][0] : ''
+}
+
+/**
+ * 夜间摘要里若写了「别人」的事，即使当天日志只和一个人聊过，也不要把热/温/冷误归给那个人。
+ * 2026-12-19 第四轮：不只认 [人 uid：…]，摘要里出现的任何 5 到 12 位数字编号
+ * （[好感 其他uid …]、散文里写的 QQ 号等）只要不是 nightWho，就当作提到了别人。
+ * 日期、时间里的数字不到 5 位，不会误判。只按名字提到别人、没有编号时识别不了，维持原判断。
+ */
+function nightSummaryMentionsOther(raw, nightWho) {
+  const who = String(nightWho ?? '')
+  const text = String(raw ?? '')
+  const re = /[\[【]\s*人\s*(\d{5,})\s*[:：]\s*([^\]】]+)[\]】]/g
+  let m
+  while ((m = re.exec(text)) !== null) {
+    if (m[1] !== who) return true
+  }
+  const ids = text.match(/\d{5,12}/g) || []
+  for (const id of ids) {
+    if (id !== who) return true
+  }
+  return false
+}
+
+/**
+ * 2026-12-19 第五轮：夜间摘要是否能确认只在说 nightWho。
+ * 摘要是模型写的散文，别人可能只以名字、称呼出现，没有编号；日志里的对话对象也只记 QQ 号，没有可靠的名字表可比对。
+ * 所以无法确认「没在说别人」，这里固定返回 false：夜间记忆不补归属，宁可漏归也不误归。
+ */
+function nightSummaryOnlyAbout(raw, nightWho) {
+  void raw
+  void nightWho
+  return false
+}
+
+function noteMemoryAudience(text, uid) {
+  const key = String(text ?? '').trim()
+  const who = String(uid ?? '').trim()
+  if (!key || !who) return
+  if (!memory.audienceByText || typeof memory.audienceByText !== 'object') memory.audienceByText = {}
+  if (!Object.prototype.hasOwnProperty.call(memory.audienceByText, key)) {
+    memory.audienceByText[key] = who
+    return
+  }
+  const prev = memory.audienceByText[key]
+  if (prev == null || prev === '') return
+  if (String(prev) !== who) memory.audienceByText[key] = null
+}
+
 function memoryBlock(userId = cfg.policy.owner, query = '') {
   const today = dayKey()
   const yesterday = dayKey(new Date(Date.now() - 86_400_000))
@@ -7566,6 +7844,8 @@ function memoryBlock(userId = cfg.policy.owner, query = '') {
     excludeTexts: openLoopExcludeTexts(),
     overflowPath: memoryOverflowPath(),
     aliasGroups: cfg.memory?.queryAliases,
+    audienceUid: String(userId),
+    audienceByText: memory.audienceByText ?? {},
   })
   if (!sel.weak || sel.recall) {
     try {
@@ -7722,9 +8002,24 @@ async function nightlyRitual(dayStr) {
 
     // 2026-11-07 审查修复：白天 extractNotes 已经往这里追加过最多 6 条，直接赋值会全冲掉
     if (hot !== '') memory.hot[dayStr] = [...(memory.hot[dayStr] ?? []), hot]
-    memory.warm[dayStr] = body.replace(/\s+/g, ' ').slice(0, 120)
+    const warmText = body.replace(/\s+/g, ' ').slice(0, 120)
+    memory.warm[dayStr] = warmText
     if (cold !== '' && !memory.cold.includes(cold)) {
       memory.cold.push(cold)
+    }
+    // 夜间写入的热/温/冷补归属：当天只和一个人聊过才记；
+    // 若摘要里写了别人的事（[人 其他uid：…]），即使当天只有一个人也不误归。
+    // 判断不了就不记，检索时保守保留。温记忆仍是字符串，归属只写旁路表。
+    const nightWho = nightAudienceOfDay(dayStr)
+    // 2026-12-19 第五轮：摘要可能只按名字或称呼提到别人，没有编号，判断不了它是不是在说别人。
+    // 不再为了补归属去猜：夜间热/温/冷一律不写归属，检索时按无归属保守保留（对任何人都可见）。
+    if (nightWho && nightSummaryOnlyAbout(raw, nightWho) && !nightSummaryMentionsOther(raw, nightWho)) {
+      if (hot !== '') noteMemoryAudience(hot, nightWho)
+      if (warmText !== '') noteMemoryAudience(warmText, nightWho)
+      if (cold !== '') noteMemoryAudience(cold, nightWho)
+      log(`MEMORY 夜间记忆归属 ${dayStr} -> ${nightWho}`)
+    } else if (nightWho) {
+      log(`MEMORY 夜间记忆归属跳过 ${dayStr}：不能确认摘要只说 ${nightWho}（第五轮起夜间记忆一律不补归属）`)
     }
     // 热/冷/温/人记超出窗口时先归档再截断，挤掉的进档案而不是丢掉
     evictToArchive(memory, evictOpts())
@@ -8315,6 +8610,9 @@ function openLoopBlock() {
   digestMeta.openLoopAsked = [...asked, pick.text.slice(0, 20)].slice(-10)
   saveDigests()
   log(`OPENLOOP 递一条没下文的事（${pick.day}）：${pick.text.slice(0, 24)}`)
+
+  // 这里递的是「他之前说过、一直没有下文的事」，而且本轮已经放进提示词。
+  // 不把它登记成「她说过要问、但还没问的事」，避免之后主动找人时再问一遍。
   return `\n\n【他之前说过、一直没有下文的事：\n- ${pick.text}\n（今天不一定问。想问就挑这一件问具体的，别一次问两件，也别像查户口。）】\n`
 }
 
@@ -9875,12 +10173,9 @@ async function buildTraining(dayStr) {
 
 /** 拼进 task：她自己说过、而且被接住的话。 */
 function voiceBankBlock() {
-  const lines = (voiceBank.lines ?? []).filter(l => typeof l.text === 'string' && l.text.length >= 4)
-  if (lines.length === 0) return ''
-  const picked = [...lines].sort(() => Math.random() - 0.5).slice(0, 3)
-  return `\n\n【你自己说过、他也接住了的话（学这个语气，别照抄）】\n`
-    + picked.map(l => `- ${l.text}`).join('\n')
-    + '\n（这是你被听进去时的样子，不是模板）\n'
+  // 语料原话同样是风格示范，贴回去会把回复拉回同一种说法。这里不再注入。
+  void voiceBank
+  return ''
 }
 
 /**

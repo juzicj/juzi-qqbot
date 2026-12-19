@@ -228,6 +228,9 @@ test('计数：不传 kind 时归到 unknown，不崩', () => {
 // fireProactiveCore / maybeProactivePokeCore / maybeChatterCore 三段原样抠出来，
 // 配上假的 sendTo / onebot / 模型，真的跑一遍，看 state/will-gate.json 怎么记。
 
+import { createPendingAskState, rememberPendingAsk, takePendingAsk, markPendingAskDone, pendingAskPrompt, promisedAskSnippets } from '../lib/proactive-schedule.mjs'
+let pendingAskState = createPendingAskState()
+
 const BRIDGE_SRC = fs.readFileSync(new URL('../bridge.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 function sliceFn(name) {
@@ -273,6 +276,15 @@ function fakeDeps(gate, { failSend = false, replyText = '早呀' } = {}) {
     publishQzone: async () => {},
     speakTo: async () => {},
     drawFish: async () => {},
+    // 2026-12-19 收尾：闲聊 / 主动消息接入了「待问」，抠出来的函数会调用这些依赖。
+    // 这里给真实的待问函数和一个空的待问状态，原来的断言不变。
+    notePromisedAsks: (t, u) => { for (const piece of promisedAskSnippets(t)) pendingAskState = rememberPendingAsk(pendingAskState, { target: u, text: piece }) },
+    takePendingAsk,
+    pendingAskPrompt,
+    markPendingAskDone,
+    savePendingAsks: () => {},
+    get pendingAskState() { return pendingAskState },
+    set pendingAskState(v) { pendingAskState = v },
     sendMedia: async () => 0,
     sendTo: async (_t, text) => {
       if (failSend) throw new Error('发送失败（假）')

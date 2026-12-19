@@ -121,9 +121,10 @@ const MAX_LINES = 200
  *
  * 2026-12-11 · 改成纯展示：
  *   · 打开就能聊，不要口令（口令只留给「让她在 QQ 里说话」那个危险按钮）；
- *   · **一个字都不落盘**——不读写 logs/web/*.jsonl，对话不进她的记忆、
- *     不进 QQ 记录、也不算进任何统计；轮次、语音、额度全在进程内存里，
- *     重启即忘；
+ *   · 对话不进她的记忆、不进 QQ 记录、也不算进任何统计；
+ *   · 轮次上下文、语音、额度在进程内存里，重启即忘。
+ * 2026-12-19 起：网页对话会保存到 logs/web/web-<日期>.jsonl，只给持口令的机主
+ *     在单独列表里看（见下面 saveWebTurn），仍然不进 QQ、不进她的记忆。
  *   · 不碰 bridge(:15500)、不改 workspace、不写 dsh 的任何状态。
  * 公开的代价是花机主的 token，所以额度还在：每分钟 6 句 / 每天 300 句。
  */
@@ -1096,6 +1097,49 @@ function searchChat(q, limit = 80, adminView = false) {
   return { q, total: hits.length, days: dates.size, limit, hits: hits.slice(0, limit) }
 }
 
+/**
+ * 人格判定结果。判定器 tools/persona-judge.mjs 实际写的是
+ * state/persona/judgments-all.json（含 baseline.rate / hardPass / hardTotal），
+ * 也可能另有 state/persona/report.txt。旧路径 state/persona-judge.json 仍兼容。
+ * 只读已有结果；读不到或里面没有可用的数，就返回 null，页面显示空状态，不编分数。
+ */
+function readPersonaJudge() {
+  const candidates = [
+    path.join(STATE_DIR, 'persona', 'judgments-all.json'),
+    path.join(STATE_DIR, 'persona-judge.json'),
+  ]
+  for (const file of candidates) {
+    try {
+      if (!fs.existsSync(file)) continue
+      const j = readJson(file, null)
+      if (!j || typeof j !== 'object' || Array.isArray(j)) continue
+      const b = j.baseline
+      if (b && typeof b === 'object' && Number.isFinite(Number(b.rate))) {
+        const pct = (Number(b.rate) * 100).toFixed(1) + '%'
+        const cnt = Number.isFinite(Number(b.hardPass)) && Number.isFinite(Number(b.hardTotal))
+          ? `（${b.hardPass}/${b.hardTotal}）` : ''
+        const groups = Number.isFinite(Number(j.totals?.groups)) ? `，共 ${j.totals.groups} 轮` : ''
+        const pcs = Number.isFinite(Number(j.pcs)) && j.pcs !== null ? `；PCS ${j.pcs}` : '；PCS 未测'
+        return {
+          score: Number(b.rate),
+          summary: `硬规则一致率 ${pct}${cnt}${groups}${pcs}`,
+          generatedAt: j.generatedAt ?? null,
+          source: path.basename(file),
+        }
+      }
+      if (j.score != null || j.kappa != null || j.pcs != null || j.summary || j.detail) return j
+    } catch { /* 读坏了就看下一个 */ }
+  }
+  try {
+    const rp = path.join(STATE_DIR, 'persona', 'report.txt')
+    if (fs.existsSync(rp)) {
+      const text = fs.readFileSync(rp, 'utf8').replace(/^\uFEFF/, '').trim()
+      if (text) return { summary: text.slice(0, 300), source: 'report.txt' }
+    }
+  } catch { /* 忽略 */ }
+  return null
+}
+
 function readState() {
   const emo = readJson(path.join(STATE_DIR, 'emotion.json'), {})
   const heart = readJson(path.join(STATE_DIR, 'heart.json'), {})
@@ -1112,11 +1156,48 @@ function readState() {
     .map(u => String(u.text ?? '').trim())
     .filter(Boolean)
 
+  const layers = Array.isArray(owner.layers) ? owner.layers : []
+  const spirit = Number.isFinite(Number(owner.spirit)) ? Number(owner.spirit) : null
+  const history = Array.isArray(owner.history) ? owner.history.slice(-12) : []
+  const personaJudge = readPersonaJudge()
+
+  const hotSample = []
+  for (const [day, arr] of Object.entries(memory.hot ?? {})) {
+    for (const x of (Array.isArray(arr) ? arr : [])) {
+      const t = typeof x === 'string' ? x : (x && x.text) || ''
+      if (t) hotSample.push({ day, text: String(t).slice(0, 80), uid: (x && x.uid) || null })
+    }
+  }
+  const warmSample = Object.entries(memory.warm ?? {}).slice(-8).map(([day, text]) => ({
+    day,
+    text: String(typeof text === 'string' ? text : (text?.text ?? '')).slice(0, 100),
+  }))
+  const coldSample = (Array.isArray(memory.cold) ? memory.cold : []).slice(-8).map(x => {
+    if (typeof x === 'string') return { text: x.slice(0, 100), uid: null }
+    return { text: String(x?.text ?? '').slice(0, 100), uid: x?.uid ?? null }
+  })
+
   return {
     mood: {
       type: owner.type ?? '正常',
       intensity: Number(owner.intensity ?? 0),
       cause: owner.cause ?? '',
+      layers: layers.map(l => ({
+        type: l.type ?? '',
+        intensity: Number(l.intensity ?? 0),
+        cause: l.cause ?? '',
+      })),
+      spirit,
+      spiritLabel: spirit == null ? null : (
+        spirit >= 85 ? '亢奋' : spirit >= 65 ? '精神饱满' : spirit >= 40 ? '微微疲惫' : spirit >= 20 ? '困倦' : '困倦昏沉'
+      ),
+      history: history.map(h => ({
+        at: h.at ?? '',
+        type: h.type ?? '',
+        delta: h.delta,
+        cause: h.cause ?? '',
+      })),
+      disabledCategories: Array.isArray(owner.disabledCategories) ? owner.disabledCategories : [],
     },
     trust,
     activity: rhythm.activity ?? '',
@@ -1127,10 +1208,17 @@ function readState() {
       warm: Object.keys(memory.warm ?? {}).length,
       cold: (memory.cold ?? []).length,
     },
+    memoryDetail: {
+      hot: hotSample.slice(-12),
+      warm: warmSample,
+      cold: coldSample,
+    },
     unsaid: unsaid.slice(-5),
     quietNight: Boolean(heart.quietNight),
+    personaJudge,
   }
 }
+
 
 async function bridgeHealth() {
   try {
@@ -1215,7 +1303,7 @@ function weekTrend(days = 7, adminView = true) {
     }
     const p = n => String(n).padStart(2, '0')
     list.push({
-      day: `${p(d.getMonth() + 1)}-${p(d.getDate())}`,
+      day: p(d.getMonth() + 1) + '-' + p(d.getDate()),
       in: ins,
       out: outs,
     })
@@ -1223,13 +1311,6 @@ function weekTrend(days = 7, adminView = true) {
   return list
 }
 
-/**
- * 最近几轮自动巡检结果，读 `health-daily.log`。
- *
- * 那份日志是 drift_check.sh 写的，每轮形如：
- *   STATUS OK / HEART ... / BRIDGE ... / HEALTH ... / QQ ... / DISK ... / LOGS ... / STATUS OK
- * 没有时间戳，所以只按出现顺序倒排，标注「最近第 N 次」。
- */
 function healthLog(rounds = 4) {
   let raw = ''
   try {
@@ -2314,6 +2395,7 @@ body[data-theme="dark"] .insp-spot::before{background:radial-gradient(260px circ
           <button class="tab on" role="tab" id="tabbtn-overview" aria-controls="tab-overview" aria-selected="true" data-tab="overview" onclick="showTab('overview')"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4z"/><path d="M13 4h7v4h-7z"/><path d="M13 10h7v10h-7z"/><path d="M4 13h7v7H4z"/></svg></span>今天</button>
           <button class="tab" role="tab" id="tabbtn-chat" aria-controls="tab-chat" aria-selected="false" tabindex="-1" data-tab="chat" onclick="showTab('chat')"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>日记</button>
           <button class="tab" role="tab" id="tabbtn-health" aria-controls="tab-health" aria-selected="false" tabindex="-1" data-tab="health" onclick="showTab('health')"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></span>体检</button>
+          <button class="tab" role="tab" id="tabbtn-inner" aria-controls="tab-inner" aria-selected="false" tabindex="-1" data-tab="inner" onclick="showTab('inner')"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.6-7 10-7 10z"/></svg></span>内心</button>
         </nav>
       </div>
       <div>
@@ -2477,6 +2559,38 @@ body[data-theme="dark"] .insp-spot::before{background:radial-gradient(260px circ
               <div class="whead">网页里别人跟她聊过的<span class="wleft" id="owner-web-n"></span></div>
               <div class="tl" id="owner-wtl"></div>
             </div>
+          </div>
+        </div>
+
+        <div id="tab-inner" role="tabpanel" aria-labelledby="tabbtn-inner" style="display:none">
+          <div class="grid-2">
+            <div class="panel">
+              <h3>情绪怎么变</h3>
+              <p class="card-desc">叠加层 · 精神值 · 最近变化（变化原因只给持口令的人）</p>
+              <div id="inner-emotion"><div class="empty">加载中…</div></div>
+            </div>
+            <div class="panel">
+              <h3>没说出口的话</h3>
+              <p class="card-desc">她憋着没说的话（需口令）</p>
+              <div id="inner-heart"><div class="empty">加载中…</div></div>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:4px">
+            <div class="panel">
+              <h3>记忆</h3>
+              <p class="card-desc">热/温/冷摘要只给持口令的人；没口令只看数量</p>
+              <div id="inner-memory"><div class="empty">加载中…</div></div>
+            </div>
+            <div class="panel">
+              <h3>人格判定</h3>
+              <p class="card-desc">只展示已落盘结果；没有就不编分数（需口令）</p>
+              <div id="inner-persona"><div class="empty">加载中…</div></div>
+            </div>
+          </div>
+          <div class="panel" style="margin-top:4px">
+            <h3>最近对话</h3>
+            <p class="card-desc">今天的 QQ 对话（与日记页同源；没口令只显示和机主的私聊）</p>
+            <div id="inner-chat"><div class="empty">加载中…</div></div>
           </div>
         </div>
 
@@ -3323,7 +3437,7 @@ function showTab(name){
     tabs[i].setAttribute('aria-selected', on ? 'true' : 'false')
     tabs[i].tabIndex = on ? 0 : -1
   }
-  const map = { overview:'tab-overview', chat:'tab-chat', health:'tab-health' }
+  const map = { overview:'tab-overview', chat:'tab-chat', health:'tab-health', inner:'tab-inner' }
   for(const k in map){
     const el = document.getElementById(map[k])
     if(!el) continue
@@ -3407,6 +3521,10 @@ async function load(){
   catch(e){
     const st = document.getElementById('stat')
     if(st) st.textContent = '读取失败'
+    for(const id of ['inner-emotion','inner-heart','inner-memory','inner-persona','inner-chat']){
+      const el = document.getElementById(id)
+      if(el) el.innerHTML = '<div class="empty">出错了：读取失败，稍后会自动重试</div>'
+    }
     return
   }
 
@@ -3427,12 +3545,95 @@ async function load(){
 
   renderHealth(d)
 
-  document.getElementById('mood').innerHTML =
+  
+function renderInner(d){
+  const emoBox = document.getElementById('inner-emotion')
+  const heartBox = document.getElementById('inner-heart')
+  const memBox = document.getElementById('inner-memory')
+  const personaBox = document.getElementById('inner-persona')
+  const chatBox = document.getElementById('inner-chat')
+  if(!emoBox || !heartBox || !memBox || !personaBox || !chatBox) return
+  if(!d || !d.state){
+    emoBox.innerHTML = '<div class="empty">出错了：还没读到状态</div>'
+    heartBox.innerHTML = '<div class="empty">出错了：还没读到状态</div>'
+    memBox.innerHTML = '<div class="empty">出错了：还没读到状态</div>'
+    personaBox.innerHTML = '<div class="empty">出错了：还没读到状态</div>'
+    chatBox.innerHTML = '<div class="empty">出错了：还没读到状态</div>'
+    return
+  }
+  const mood = d.state.mood || {}
+  const layers = Array.isArray(mood.layers) ? mood.layers : []
+  const hist = Array.isArray(mood.history) ? mood.history : []
+  if(!layers.length && !(mood.type) && !hist.length){
+    emoBox.innerHTML = '<div class="empty">还没有可展示的情绪变化</div>'
+  } else {
+    const layerHtml = layers.length
+      ? ('<div class="row"><span class="rk">叠加</span><span>'+ layers.map(function(l){ return esc(l.type)+' '+Number(l.intensity||0).toFixed(1) }).join(' · ') +'</span></div>')
+      : '<div class="row"><span class="rk">当前</span><span>'+esc(mood.type||'正常')+' '+Number(mood.intensity||0).toFixed(1)+'/5</span></div>'
+    const spiritHtml = (mood.spiritLabel!=null)
+      ? ('<div class="row"><span class="rk">精神</span><span>'+esc(mood.spiritLabel)+'（'+esc(String(mood.spirit))+'）</span></div>')
+      : '<div class="row"><span class="rk">精神</span><span class="empty">暂无</span></div>'
+    const histHtml = hist.length
+      ? hist.slice(-6).map(function(h){ return '<div class="row"><span class="rk">'+esc(String(h.at||'').slice(11,19))+'</span><span>'+esc(h.type||'')+(h.cause?(' · '+esc(h.cause)):'')+'</span></div>' }).join('')
+      : '<div class="empty">还没有情绪切换记录</div>'
+    emoBox.innerHTML = layerHtml + spiritHtml + '<div style="margin-top:8px">'+histHtml+'</div>'
+  }
+
+  const un = d.state.unsaid || []
+  if(!un.length){
+    heartBox.innerHTML = '<div class="empty">没有可展示的心事（或需口令）</div>'
+  } else {
+    heartBox.innerHTML = un.map(function(t){ return '<div class="note">'+esc(t)+'</div>' }).join('')
+  }
+
+  const md = d.state.memoryDetail || {}
+  const mc = d.state.memoryCounts || {}
+  const parts = []
+  parts.push('<div class="row"><span class="rk">计数</span><span>热 '+esc(String(mc.hot||0))+' · 温 '+esc(String(mc.warm||0))+' · 冷 '+esc(String(mc.cold||0))+'</span></div>')
+  const samples = [].concat(md.hot||[], md.warm||[], md.cold||[])
+  if(!samples.length){
+    parts.push('<div class="empty">公开视图已脱敏；持口令可看摘要</div>')
+  } else {
+    samples.slice(-8).forEach(function(s){
+      parts.push('<div class="row"><span class="rk">'+esc(s.day||'冷')+'</span><span>'+esc(s.text||'')+'</span></div>')
+    })
+  }
+  memBox.innerHTML = parts.join('')
+
+  const pj = d.state.personaJudge
+  if(!pj){
+    personaBox.innerHTML = '<div class="empty">还没有可展示的判定结果</div>'
+  } else {
+    const score = (pj.score!=null || pj.kappa!=null || pj.pcs!=null) ? (pj.score??pj.kappa??pj.pcs) : null
+    if(score==null && !pj.summary && !pj.detail){
+      personaBox.innerHTML = '<div class="empty">还没有可展示的判定结果</div>'
+    } else {
+      personaBox.innerHTML = '<div class="row"><span class="rk">摘要</span><span>'+esc(String(pj.summary||pj.detail||'已有判定记录'))+'</span></div>'
+        + (score!=null ? '<div class="row"><span class="rk">分数</span><span>'+esc(String(score))+'</span></div>' : '')
+    }
+  }
+
+  const today = d.today || {}
+  const her = today.her || []
+  const others = today.others || []
+  const merged = her.concat(others).slice().sort(function(a,b){ return String(a.time).localeCompare(String(b.time)) }).slice(-12)
+  if(!merged.length){
+    chatBox.innerHTML = '<div class="empty">今天还没有对话</div>'
+  } else {
+    chatBox.innerHTML = merged.map(function(m){
+      const who = m.dir==='out' ? '她' : '对方'
+      return '<div class="row"><span class="rk">'+esc(m.time||'')+' '+who+'</span><span>'+esc(String(m.text||'').slice(0,120))+'</span></div>'
+    }).join('')
+  }
+}
+
+document.getElementById('mood').innerHTML =
     esc(d.state.mood.type)+' <small>'+num(d.state.mood.intensity).toFixed(1)+'/5</small>'+moodDots(d.state.mood.intensity)
     +(d.state.mood.cause?'<br><small>'+esc(d.state.mood.cause)+'</small>':'')
   document.getElementById('act').innerHTML =
     (d.state.activityText?esc(d.state.activityText):esc(d.state.activity||'–'))
   document.getElementById('trust').innerHTML = num(d.state.trust)+' <small>信任</small>'
+  try { renderInner(d) } catch(e) { console.warn('renderInner', e) }
   document.getElementById('mem').innerHTML =
     num(d.state.memoryCounts.warm)+' <small>温 · '+num(d.state.memoryCounts.cold)+' 冷</small>'
 
@@ -4338,7 +4539,20 @@ const server = http.createServer(async (req, res) => {
       // 直接删字段会让页面白屏。
       const publicState = adminView
         ? state
-        : { ...state, trust: 0, unsaid: [], quietNight: false }
+        : {
+            ...state,
+            trust: 0,
+            unsaid: [],
+            quietNight: false,
+            memoryDetail: { hot: [], warm: [], cold: [] },
+            personaJudge: null,
+            mood: {
+              ...(state.mood || {}),
+              cause: '',
+              history: [],
+              layers: (state.mood && state.mood.layers) ? state.mood.layers.map(l => ({ type: l.type, intensity: l.intensity, cause: '' })) : [],
+            },
+          }
       const [services, disk] = await Promise.all([
         serviceStatus(health.online),
         Promise.resolve(diskInfo()),
